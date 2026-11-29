@@ -24,3 +24,6 @@ __pycache__/
 # Temporary files
 *.swp
 *~
+
+# Kernel link outputs
+bin/

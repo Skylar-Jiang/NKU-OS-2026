@@ -1,0 +1,58 @@
+Lab6 integrated revision verification — 2026-11-29
+
+Environment:
+RISC-V GCC 15.1.0; host GCC 11.4.0; QEMU 4.1.1; WSL Ubuntu 22.04.
+Tests used a temporary copy of the merged source tree, with production algorithms unchanged.
+Installed tools were selected by tests/stride/env.sh; explicit GCCPREFIX/QEMU overrides were verified.
+GCC 15.1 compatibility: __slob_free_pages converts the unsigned-long address to void * before kva2page.
+
+Commands and observed results:
+bash tests/fifo_sjf/run.sh
+SUMMARY: checks=95 passed=95 failed=0
+EXIT_STATUS=0
+
+bash tests/rr_cfs/run_host.sh
+SUMMARY: checks=121 passed=121 failed=0
+EXIT_STATUS=0
+
+bash tests/stride/run_host.sh
+SUMMARY: checks=27 passed=27 failed=0
+EXIT_STATUS=0
+
+make clean
+EXIT_STATUS=0
+make -j4 SCHED=stride
+EXIT_STATUS=0
+make grade SCHED=stride GRADE_TMP=/tmp/lab6-public-merge.uhayEq/grade
+Total Score: 60/60
+EXIT_STATUS=0
+
+For each SCHED=rr,stride,fifo,sjf,cfs:
+make -s build-priority SCHED=<policy> BENCH=0
+All five builds returned 0.
+timeout 45 "$QEMU" -machine virt -nographic -bios default -device loader,file=/tmp/lab6-public-merge.uhayEq/bin/ucore.img,addr=0x80200000
+All five QEMU runs returned 0 and reached init check memory pass.
+Observed sched result lines:
+RR:     1 1 1 1 1
+Stride: 1 2 3 3 4
+FIFO:   1 0 0 0 0
+SJF:    1 0 0 0 0
+CFS:    1 2 3 4 5
+These are the actual finite-window priority outputs, not expected equality across algorithms.
+
+bash tests/benchmark/run_process.sh
+PASS integrated rr b_proc
+PASS integrated rr b_spin
+PASS integrated stride b_proc
+PASS integrated stride b_spin
+PASS integrated cfs b_proc
+PASS integrated cfs b_spin
+EXIT_STATUS=0
+
+python3 tests/benchmark/analyze.py
+Parsed 60 real boots, 240 workers and 5 official priority runs; all invariants passed.
+EXIT_STATUS=0
+The existing member-C benchmark logs were reanalyzed; all 20 summary rows match the committed CSV.
+This check reuses those 60 recorded benchmark runs rather than claiming 60 new boots.
+
+Overall: 243/243 host checks, 60/60 grade, 5/5 policy smoke runs, 6/6 process integration runs.

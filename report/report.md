@@ -36,7 +36,7 @@ Lab6：进程调度
 | --- | --- |
 | 操作系统 | Windows、WSL2 Ubuntu 22.04 |
 | 目标架构 | RISC-V 64 位，Sv39 分页，单 hart 运行 |
-| 交叉编译器 | SiFive riscv64-unknown-elf-gcc 10.2.0 |
+| 交叉编译器 | riscv64-unknown-elf-gcc 15.1.0；SiFive GCC 10.2.0 |
 | 宿主机编译器 | GCC 11.4.0，专项测试启用 AddressSanitizer、UBSan |
 | 运行环境 | QEMU 4.1.1 Virt Machine，OpenSBI v0.4 |
 | 模拟物理内存 | 128 MiB |
