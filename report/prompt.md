@@ -2,46 +2,83 @@
 
 ## 成员 A 2412096-王麒萱
 
-以下为内存管理和三次调度任务记录。内存管理部分以原始请求补充四段式规格；FIFO、SJF 和专项测试保留原提示词内容。
+### 阶段 0：迁移内存管理代码
+
+[PROMPT]
+
+检查当前主仓库内容我负责 Lab6 成员 A 的开发任务。请检查当前仓库及 Lab2～Lab5 实验分支中已有的内存管理实现，将相关代码迁移至 Lab6 的 `kern/mm/default_pmm.c`、`kern/mm/pmm.c` 和 `kern/mm/vmm.c` 中标有 lab2、lab4、lab5 的对应位置。严格以 Lab6 官方源码为基础，核对数据结构、函数签名和接口差异，仅补齐所需代码，保留原有注释、逻辑及官方测试函数。如果前序实验缺少相关实现，参考之前的实验手册和 Prompt 补齐。不得修改其他成员负责的文件。完成后检查代码差异，尝试编译，说明迁移的函数及验证结果；如果因其他成员的代码尚未完成而无法编译，记录具体原因即可，不要越权修改。整理好后push到主仓库分支lab6
+
+[RELY]
+
+使用本组前序实验的物理页管理、Sv39 页表和虚拟地址空间实现。
+
+以 kern/mm/default_pmm.c、kern/mm/pmm.c、kern/mm/vmm.c 及对应头文件中的当前声明为准。
+
+使用 Page、mm_struct、vma_struct、pte_t、pde_t、链表接口、物理页引用计数及 TLB 刷新接口。
+
+核对 Sv39 三级页表索引、PTE 权限和 RSW 软件保留位，保持当前内核的地址布局。
+
+[GUARANTEE]
+
+补齐三个内存管理文件中 lab2、lab4、lab5 标记对应的实现。
+
+物理页分配采用 First Fit，支持空闲块拆分、释放和相邻块合并。
+
+正确完成页表查找、映射建立和撤销、映射复制、页表回收及 VMA/mm 管理。
+
+保留当前函数签名、官方注释和检测函数，修改范围限于三个内存管理文件。
+
+[SPECIFICATION]
+
+物理页分配和回收
+
+Pre-Condition：
+
+待管理的物理页范围有效，空闲链表及页属性符合当前框架约定。
+
+Post-Condition：
+
+空闲块按地址顺序保存，分配后正确拆分剩余块，释放后合并相邻块，nr_free 与实际空闲页数一致。
+
+Cases：
+
+精确匹配、拆分分配、分配失败、连续释放、同时与前后相邻块合并。
+
+页表映射和地址空间管理
+
+Pre-Condition：
+
+物理页分配器已经初始化，当前页表及用户地址范围有效。
+
+Post-Condition：
+
+按 Sv39 层级查找或建立页表，正确设置权限、维护引用计数并刷新 TLB。
+
+普通 fork 使用独立物理页复制数据，显式共享路径增加对应引用；复制 mm 时建立 VMA 及其映射。
+
+Requirements：
+
+复制失败时回收已申请资源；保留官方内存检查、进程创建和地址空间回收的调用关系。
+
+Validation：
+
+检查差异并编译，运行现有 check_alloc_page、check_pgdir、check_boot_pgdir、check_vma_struct 和 check_vmm 检查。
+
+### 阶段 1：实现 FIFO 调度算法
+
+[PROMPT]
+
+任务：在 code/kern/schedule/ 下新增 fifo_sched.c，实现 Challenge 1 中的 FIFO 调度算法。采用非抢占式调度策略，按照进程进入就绪队列的先后顺序分配 CPU，当前进程不会因为时间片耗尽而被抢占。
+
+操作要求：直接在项目中编写代码，复用 Lab6 已有的调度框架和链表结构，不修改公共接口、进程结构体及其他成员负责的文件。
+
+输出要求：完成 FIFO 调度类及其全部接口，保留必要的代码注释，代码风格与官方源码一致。
+
+[RELY]
+
+使用 sched.h 中的运行队列结构：
 
 ```text
-[PROMPT]
-检查当前主仓库内容我负责 Lab6 成员 A 的开发任务。请检查当前仓库及 Lab2～Lab5 实验分支中已有的内存管理实现，将相关代码迁移至 Lab6 的 `kern/mm/default_pmm.c`、`kern/mm/pmm.c` 和 `kern/mm/vmm.c` 中标有 lab2、lab4、lab5 的对应位置。严格以 Lab6 官方源码为基础，核对数据结构、函数签名和接口差异，仅补齐所需代码，保留原有注释、逻辑及官方测试函数。如果前序实验缺少相关实现，参考之前的实验手册和 Prompt 补齐。不得修改其他成员负责的文件。完成后检查代码差异，尝试编译，说明迁移的函数及验证结果；如果因其他成员的代码尚未完成而无法编译，记录具体原因即可，不要越权修改。整理好后push到主仓库分支lab6
-[RELY]
-使用本组前序实验的物理页管理、Sv39 页表和虚拟地址空间实现。
-以 kern/mm/default_pmm.c、kern/mm/pmm.c、kern/mm/vmm.c 及对应头文件中的当前声明为准。
-使用 Page、mm_struct、vma_struct、pte_t、pde_t、链表接口、物理页引用计数及 TLB 刷新接口。
-核对 Sv39 三级页表索引、PTE 权限和 RSW 软件保留位，保持当前内核的地址布局。
-[GUARANTEE]
-补齐三个内存管理文件中 lab2、lab4、lab5 标记对应的实现。
-物理页分配采用 First Fit，支持空闲块拆分、释放和相邻块合并。
-正确完成页表查找、映射建立和撤销、映射复制、页表回收及 VMA/mm 管理。
-保留当前函数签名、官方注释和检测函数，修改范围限于三个内存管理文件。
-[SPECIFICATION]
-物理页分配和回收
-Pre-Condition：
-待管理的物理页范围有效，空闲链表及页属性符合当前框架约定。
-Post-Condition：
-空闲块按地址顺序保存，分配后正确拆分剩余块，释放后合并相邻块，nr_free 与实际空闲页数一致。
-Cases：
-精确匹配、拆分分配、分配失败、连续释放、同时与前后相邻块合并。
-页表映射和地址空间管理
-Pre-Condition：
-物理页分配器已经初始化，当前页表及用户地址范围有效。
-Post-Condition：
-按 Sv39 层级查找或建立页表，正确设置权限、维护引用计数并刷新 TLB。
-普通 fork 使用独立物理页复制数据，显式共享路径增加对应引用；复制 mm 时建立 VMA 及其映射。
-Requirements：
-复制失败时回收已申请资源；保留官方内存检查、进程创建和地址空间回收的调用关系。
-Validation：
-检查差异并编译，运行现有 check_alloc_page、check_pgdir、check_boot_pgdir、check_vma_struct 和 check_vmm 检查。
-2
-[PROMPT]
-任务：在 code/kern/schedule/ 下新增 fifo_sched.c，实现 Challenge 1 中的 FIFO 调度算法。采用非抢占式调度策略，按照进程进入就绪队列的先后顺序分配 CPU，当前进程不会因为时间片耗尽而被抢占。
-操作要求：直接在项目中编写代码，复用 Lab6 已有的调度框架和链表结构，不修改公共接口、进程结构体及其他成员负责的文件。
-输出要求：完成 FIFO 调度类及其全部接口，保留必要的代码注释，代码风格与官方源码一致。
-[RELY]
-使用 sched.h 中的运行队列结构：
 struct run_queue
 {
     list_entry_t run_list;
@@ -49,65 +86,123 @@ struct run_queue
     int max_time_slice;
     skew_heap_entry_t *lab6_run_pool;
 };
+```
+
 使用 proc.h 中 struct proc_struct 的相关字段：
+
+```text
 volatile bool need_resched;
 struct run_queue *rq;
 list_entry_t run_link;
 int time_slice;
+```
+
 使用 libs/list.h 提供的 list_init、list_add_before、list_del_init、list_empty、list_next 函数，以及 proc.h 中的 le2proc 宏。调度类接口遵循 sched.h 中的 struct sched_class 定义。
+
 [GUARANTEE]
+
 必须实现以下函数及调度类：
+
+```text
 static void FIFO_init(struct run_queue *rq);
 static void FIFO_enqueue(struct run_queue *rq, struct proc_struct *proc);
 static void FIFO_dequeue(struct run_queue *rq, struct proc_struct *proc);
 static struct proc_struct *FIFO_pick_next(struct run_queue *rq);
 static void FIFO_proc_tick(struct run_queue *rq, struct proc_struct *proc);
 struct sched_class fifo_sched_class;
+```
+
 允许添加必要的 static 辅助函数，不改变现有公共接口和数据结构。
+
 [SPECIFICATION]
-## FIFO_init
+
+FIFO_init
+
 Pre-Condition:
+
 运行队列已分配，尚未初始化。
+
 Post-Condition:
+
 初始化空链表，进程数量置零，未使用的斜堆指针置空。
-## FIFO_enqueue
+
+FIFO_enqueue
+
 Pre-Condition:
+
 运行队列已初始化，目标进程尚未入队。
+
 Post-Condition:
+
 将进程加入队尾，更新进程所属运行队列及队列中的进程数量，保持已有进程的排列顺序。
-## FIFO_dequeue
+
+FIFO_dequeue
+
 Pre-Condition:
+
 目标进程位于指定运行队列中。
+
 Post-Condition:
+
 将目标进程移出队列，重新初始化其链表节点，队列进程数量减一。进程所属队列字段的处理遵循现有调度框架约定。
-## FIFO_pick_next
+
+FIFO_pick_next
+
 Pre-Condition:
+
 运行队列已初始化。
+
 Post-Condition:
+
 Case 1:
+
 队列为空，返回 NULL。
+
 Case 2:
+
 队列非空，返回最早进入队列的进程。
+
 Requirements:
+
 只选择进程，不执行出队操作。
-## FIFO_proc_tick
+
+FIFO_proc_tick
+
 Pre-Condition:
+
 当前进程正在运行。
+
 Post-Condition:
+
 时钟节拍不触发时间片抢占，保留已有的重新调度标记。
+
 Requirements:
+
 当前进程主动让出 CPU、阻塞或退出后，由现有调度框架重新选择进程。
-## fifo_sched_class
+
+fifo_sched_class
+
 Post-Condition:
+
 调度类名称为 FIFO，正确绑定上述五个函数，能够通过现有调度框架接入。
+
 本次只实现 FIFO 调度模块，算法切换及公共接口注册交由成员 C 完成。暂不进行完整测试、commit 或 push。
-3
+
+### 阶段 2：实现非抢占式 SJF 调度算法
+
 [PROMPT]
+
 任务：在 code/kern/schedule/ 下新增 sjf_sched.c，实现 Challenge 1 中的非抢占式 SJF 调度算法。由于内核无法提前知道进程下一次需要运行多久，我打算通过时钟节拍统计实际运行时间，利用指数平均法估计下一次 CPU Burst，优先选择预计运行时间最短的进程。估计值相同时按照入队顺序调度。
+
 操作要求：直接在项目中编写代码，复用现有调度框架和链表结构。保留已经完成的 FIFO 和内存管理代码，不修改公共接口、进程结构体及其他成员负责的文件。
+
 输出要求：完成 SJF 调度类、运行队列管理及 CPU Burst 估计机制，保持代码简洁，必要的设计说明写在代码注释中。
+
 [RELY]
+
 使用 sched.h 中的运行队列结构：
+
+```text
 struct run_queue
 {
     list_entry_t run_list;
@@ -115,128 +210,239 @@ struct run_queue
     int max_time_slice;
     skew_heap_entry_t *lab6_run_pool;
 };
+```
+
 使用 proc.h 中 struct proc_struct 的相关字段：
+
+```text
 volatile bool need_resched;
 struct run_queue *rq;
 list_entry_t run_link;
 int time_slice;
 uint32_t lab6_stride;
+```
+
 SJF 与 Stride 分别在不同的内核运行中使用。SJF 可以复用 time_slice 记录本次 CPU Burst 的节拍数，复用 lab6_stride 保存预计 CPU Burst 长度，避免修改进程结构体。依赖 alloc_proc 将这两个字段初始化为零，不支持运行期间动态切换调度算法。
+
 使用 libs/list.h 提供的链表操作接口及 proc.h 中的 le2proc 宏。
+
 CPU Burst 采用指数平均法估计，历史估计值与本次实际运行时间的权重均为 0.5，使用整数运算，初始估计值取 MAX_TIME_SLICE。
+
 [GUARANTEE]
+
 必须实现以下函数及调度类：
+
+```text
 static void SJF_init(struct run_queue *rq);
 static void SJF_enqueue(struct run_queue *rq, struct proc_struct *proc);
 static void SJF_dequeue(struct run_queue *rq, struct proc_struct *proc);
 static struct proc_struct *SJF_pick_next(struct run_queue *rq);
 static void SJF_proc_tick(struct run_queue *rq, struct proc_struct *proc);
 struct sched_class sjf_sched_class;
-允许添加用于 CPU Burst 估计的 static 辅助函数。
-[SPECIFICATION]
-## SJF_init
-Pre-Condition:
-运行队列已分配，尚未初始化。
-Post-Condition:
-初始化空链表，进程数量置零，未使用的斜堆指针置空。
-## SJF_enqueue
-Pre-Condition:
-运行队列已初始化，目标进程尚未入队。
-Post-Condition:
-更新进程下一次 CPU Burst 的估计值，清零本次运行时间统计，将进程加入队尾，更新队列归属及进程数量。
-Case 1:
-进程首次入队，使用 MAX_TIME_SLICE 作为初始估计值。
-Case 2:
-进程已有运行记录，根据历史估计值和本次实际运行时间更新估计值。
-Case 3:
-进程本次运行未跨越时钟节拍，保留原有估计值，避免将估计时间降为零。
-Requirements:
-估计值始终为正，整数计算不得发生溢出。
-## SJF_dequeue
-Pre-Condition:
-目标进程位于指定运行队列中。
-Post-Condition:
-将目标进程移出队列，重新初始化链表节点，队列进程数量减一。保留进程的 CPU Burst 估计信息，队列归属字段遵循现有调度框架约定。
-## SJF_pick_next
-Pre-Condition:
-运行队列已初始化。
-Post-Condition:
-Case 1:
-队列为空，返回 NULL。
-Case 2:
-队列非空，遍历就绪队列，返回预计 CPU Burst 最短的进程。
-Case 3:
-多个进程的预计 CPU Burst 相同，选择最早入队的进程。
-Requirements:
-只选择进程，不执行出队操作，不改变队列顺序。
-## SJF_proc_tick
-Pre-Condition:
-当前进程正在运行。
-Post-Condition:
-累计当前进程实际占用 CPU 的时钟节拍数，不触发时间片抢占，不清除已有的重新调度标记。
-Requirements:
-运行时间计数不得发生整数溢出。当前进程主动让出 CPU、阻塞或退出后，由现有调度框架重新选择进程。
-## sjf_sched_class
-Post-Condition:
-调度类名称为 SJF，正确绑定上述五个函数，能够通过现有 sched_class 接口接入调度框架。
-本次只实现 SJF 调度模块，算法注册及切换交由成员 C 完成。完成后进行 RISC-V 单文件编译和代码差异检查，不进行全量测试，暂不 commit 或 push。
-4
-[PROMPT]
-任务：为已经实现的 FIFO 和 SJF 调度算法编写专项测试，验证运行队列管理、进程选择、非抢占式调度及 SJF 的 CPU Burst 估计是否正确。
-操作要求：在 code/tests/fifo_sjf/ 下编写独立测试程序，直接调用已经实现的调度类接口，使用实际源码进行测试，不重新实现调度算法，不依赖其他成员尚未完成的代码。
-输出要求：测试程序应简洁，能够直接输出各项测试的实际结果。每项测试给出预期结果和实际结果。
-[RELY]
-使用 fifo_sched.c 中的 fifo_sched_class 和 sjf_sched.c 中的 sjf_sched_class。
-通过 struct sched_class 提供的五个接口进行测试：
-init
-enqueue
-dequeue
-pick_next
-proc_tick
-使用 sched.h、proc.h 和 libs/list.h 中已有的数据结构及链表操作。
-SJF 使用 time_slice 统计运行节拍，使用 lab6_stride 保存 CPU Burst 估计值。初始估计值为 MAX_TIME_SLICE，后续采用权重各为 0.5 的指数平均法，整数结果向下取整。
-[GUARANTEE]
-新增一个独立测试程序，至少包含以下测试函数：
-static void test_fifo(void);
-static void test_sjf(void);
-提供统一的测试入口及运行方法，确保测试失败能够通过退出码反映。
-[SPECIFICATION]
-## test_fifo
-Pre-Condition:
-初始化运行队列和测试进程，各进程尚未入队。
-Post-Condition:
-验证 FIFO 的运行队列管理及非抢占式调度行为。
-Case 1:
-空队列选择进程，预期返回 NULL。
-Case 2:
-按照 A、B、C 的顺序入队，依次选择并移除进程，预期调度顺序为 A、B、C，进程数量正确变化。
-Case 3:
-对当前进程连续调用时钟节拍处理函数，预期不会触发时间片抢占，也不会清除已有的重新调度标记。
-## test_sjf
-Pre-Condition:
-初始化运行队列和测试进程，CPU Burst 统计字段初始为零。
-Post-Condition:
-验证 SJF 的进程选择、运行时间统计及估计机制。
-Case 1:
-空队列选择进程，预期返回 NULL。
-Case 2:
-三个进程的预计运行时间分别为 8、2、5，按照上述顺序入队，预期调度顺序对应 2、5、8。
-Case 3:
-多个进程的预计运行时间相同，预期按照入队顺序选择。
-Case 4:
-进程初始估计值为 5，实际运行 3 个时钟节拍，再次入队后预期估计值为 4，本次运行时间统计清零。
-Case 5:
-进程本次运行未跨越时钟节拍，预期保留原有估计值。
-Case 6:
-连续处理时钟节拍，预期正确累计运行时间，不触发时间片抢占，达到计数上限后不发生溢出。
-Requirements:
-测试必须调用实际 FIFO 和 SJF 调度类，不使用模拟实现替代待测算法。允许对无关的内核环境依赖进行最小化隔离。
-实际运行测试并记录结果。若发现算法实现错误，仅修复本人负责的调度文件。不修改其他成员负责的文件，不修改官方评分脚本，不执行全量 make grade，不额外生成回滚脚本或重复进行哈希验证。暂不 commit 或 push。
 ```
 
-## 成员 B 2413507-蒋林瀞
+允许添加用于 CPU Burst 估计的 static 辅助函数。
 
-以下为成员 B 提交的阶段 0 至阶段 6 原始提示词，按阶段保留原文。
+[SPECIFICATION]
+
+SJF_init
+
+Pre-Condition:
+
+运行队列已分配，尚未初始化。
+
+Post-Condition:
+
+初始化空链表，进程数量置零，未使用的斜堆指针置空。
+
+SJF_enqueue
+
+Pre-Condition:
+
+运行队列已初始化，目标进程尚未入队。
+
+Post-Condition:
+
+更新进程下一次 CPU Burst 的估计值，清零本次运行时间统计，将进程加入队尾，更新队列归属及进程数量。
+
+Case 1:
+
+进程首次入队，使用 MAX_TIME_SLICE 作为初始估计值。
+
+Case 2:
+
+进程已有运行记录，根据历史估计值和本次实际运行时间更新估计值。
+
+Case 3:
+
+进程本次运行未跨越时钟节拍，保留原有估计值，避免将估计时间降为零。
+
+Requirements:
+
+估计值始终为正，整数计算不得发生溢出。
+
+SJF_dequeue
+
+Pre-Condition:
+
+目标进程位于指定运行队列中。
+
+Post-Condition:
+
+将目标进程移出队列，重新初始化链表节点，队列进程数量减一。保留进程的 CPU Burst 估计信息，队列归属字段遵循现有调度框架约定。
+
+SJF_pick_next
+
+Pre-Condition:
+
+运行队列已初始化。
+
+Post-Condition:
+
+Case 1:
+
+队列为空，返回 NULL。
+
+Case 2:
+
+队列非空，遍历就绪队列，返回预计 CPU Burst 最短的进程。
+
+Case 3:
+
+多个进程的预计 CPU Burst 相同，选择最早入队的进程。
+
+Requirements:
+
+只选择进程，不执行出队操作，不改变队列顺序。
+
+SJF_proc_tick
+
+Pre-Condition:
+
+当前进程正在运行。
+
+Post-Condition:
+
+累计当前进程实际占用 CPU 的时钟节拍数，不触发时间片抢占，不清除已有的重新调度标记。
+
+Requirements:
+
+运行时间计数不得发生整数溢出。当前进程主动让出 CPU、阻塞或退出后，由现有调度框架重新选择进程。
+
+sjf_sched_class
+
+Post-Condition:
+
+调度类名称为 SJF，正确绑定上述五个函数，能够通过现有 sched_class 接口接入调度框架。
+
+本次只实现 SJF 调度模块，算法注册及切换交由成员 C 完成。完成后进行 RISC-V 单文件编译和代码差异检查，不进行全量测试，暂不 commit 或 push。
+
+### 阶段 3：FIFO 和 SJF 专项测试
+
+[PROMPT]
+
+任务：为已经实现的 FIFO 和 SJF 调度算法编写专项测试，验证运行队列管理、进程选择、非抢占式调度及 SJF 的 CPU Burst 估计是否正确。
+
+操作要求：在 code/tests/fifo_sjf/ 下编写独立测试程序，直接调用已经实现的调度类接口，使用实际源码进行测试，不重新实现调度算法，不依赖其他成员尚未完成的代码。
+
+输出要求：测试程序应简洁，能够直接输出各项测试的实际结果。每项测试给出预期结果和实际结果。
+
+[RELY]
+
+使用 fifo_sched.c 中的 fifo_sched_class 和 sjf_sched.c 中的 sjf_sched_class。
+
+通过 struct sched_class 提供的五个接口进行测试：
+
+init
+
+enqueue
+
+dequeue
+
+pick_next
+
+proc_tick
+
+使用 sched.h、proc.h 和 libs/list.h 中已有的数据结构及链表操作。
+
+SJF 使用 time_slice 统计运行节拍，使用 lab6_stride 保存 CPU Burst 估计值。初始估计值为 MAX_TIME_SLICE，后续采用权重各为 0.5 的指数平均法，整数结果向下取整。
+
+[GUARANTEE]
+
+新增一个独立测试程序，至少包含以下测试函数：
+
+```text
+static void test_fifo(void);
+static void test_sjf(void);
+```
+
+提供统一的测试入口及运行方法，确保测试失败能够通过退出码反映。
+
+[SPECIFICATION]
+
+test_fifo
+
+Pre-Condition:
+
+初始化运行队列和测试进程，各进程尚未入队。
+
+Post-Condition:
+
+验证 FIFO 的运行队列管理及非抢占式调度行为。
+
+Case 1:
+
+空队列选择进程，预期返回 NULL。
+
+Case 2:
+
+按照 A、B、C 的顺序入队，依次选择并移除进程，预期调度顺序为 A、B、C，进程数量正确变化。
+
+Case 3:
+
+对当前进程连续调用时钟节拍处理函数，预期不会触发时间片抢占，也不会清除已有的重新调度标记。
+
+test_sjf
+
+Pre-Condition:
+
+初始化运行队列和测试进程，CPU Burst 统计字段初始为零。
+
+Post-Condition:
+
+验证 SJF 的进程选择、运行时间统计及估计机制。
+
+Case 1:
+
+空队列选择进程，预期返回 NULL。
+
+Case 2:
+
+三个进程的预计运行时间分别为 8、2、5，按照上述顺序入队，预期调度顺序对应 2、5、8。
+
+Case 3:
+
+多个进程的预计运行时间相同，预期按照入队顺序选择。
+
+Case 4:
+
+进程初始估计值为 5，实际运行 3 个时钟节拍，再次入队后预期估计值为 4，本次运行时间统计清零。
+
+Case 5:
+
+进程本次运行未跨越时钟节拍，预期保留原有估计值。
+
+Case 6:
+
+连续处理时钟节拍，预期正确累计运行时间，不触发时间片抢占，达到计数上限后不发生溢出。
+
+Requirements:
+
+测试必须调用实际 FIFO 和 SJF 调度类，不使用模拟实现替代待测算法。允许对无关的内核环境依赖进行最小化隔离。
+
+实际运行测试并记录结果。若发现算法实现错误，仅修复本人负责的调度文件。不修改其他成员负责的文件，不修改官方评分脚本，不执行全量 make grade，不额外生成回滚脚本或重复进行哈希验证。暂不 commit 或 push。
+
+## 成员 B 2413507-蒋林瀞
 
 ### 阶段 0：仓库检查与前序实验迁移规划
 
@@ -335,7 +541,7 @@ Requirements：
 
 恢复并检查以下函数，包括当前框架实际缺失的相关辅助函数：
 
-```
+```text
 static struct proc_struct *alloc_proc(void);
 void proc_init(void);
 int kernel_thread(int (*fn)(void *), void *arg, uint32_t clone_flags);
@@ -478,14 +684,14 @@ Requirements：
 
 [GUARANTEE]
 
-```
+```text
 static struct proc_struct *alloc_proc(void);
 void interrupt_handler(struct trapframe *tf);
 ```
 
 保留并检查：
 
-```
+```text
 void lab6_set_priority(uint32_t priority);
 ```
 
@@ -578,7 +784,7 @@ Requirements：
 
 [GUARANTEE]
 
-```
+```text
 static void RR_init(struct run_queue *rq);
 static void RR_enqueue(struct run_queue *rq, struct proc_struct *proc);
 static void RR_dequeue(struct run_queue *rq, struct proc_struct *proc);
@@ -753,7 +959,7 @@ https://docs.linuxkernel.org.cn/scheduler/sched-design-CFS.html
 
 新增以下接口：
 
-```
+```text
 static void CFS_init(struct run_queue *rq);
 static void CFS_enqueue(struct run_queue *rq, struct proc_struct *proc);
 static void CFS_dequeue(struct run_queue *rq, struct proc_struct *proc);
@@ -1164,7 +1370,7 @@ Git 最终检查
 
 最终小组交付结构遵守助教要求：
 
-```
+```text
 lab6 分支
 ├── code/
 └── report/
@@ -1177,15 +1383,11 @@ lab6 分支
 
 ## 成员 C 2411788-马传志
 
-以下为成员 C 分支保存的原始任务及四段式整理记录，不是逐字历史对话。
+### 阶段 0：调度器框架和 Stride
 
-### 调度器框架和 Stride
-
-```text
 [PROMPT]
-原始用户请求：你看看lab6的c部分你能完成么，完成的话直接就帮我做完就好
 
-实施规格：
+你看看lab6的c部分你能完成么，完成的话直接就帮我做完就好
 
 以本次 2026 官方 Lab6 框架为基础，补齐 sched.c 中前序 schedule，完成 default_sched_stride.c 的 //lab6 function3，实现并定义官方要求的全部函数与 stride_sched_class。按三人分工接入 A 的 FIFO/SJF 和 B 的 RR/CFS。保留老师任务标记，将本人负责部分的 YOUR CODE 改为 2411788。不得拿其他 uCore 整体替换框架，不覆盖 A/B 文件。
 
@@ -1197,6 +1399,8 @@ lab6 分支
 4. 优先级可为 0 或 uint32 最大值；pass 可以跨越 0，但模序的活跃比较范围须在半圈以内。
 
 [GUARANTEE]
+
+```text
 void schedule(void);
 static int proc_stride_comp_f(void *a, void *b);
 static void stride_init(struct run_queue *rq);
@@ -1205,6 +1409,7 @@ static void stride_dequeue(struct run_queue *rq, struct proc_struct *proc);
 static struct proc_struct *stride_pick_next(struct run_queue *rq);
 static void stride_proc_tick(struct run_queue *rq, struct proc_struct *proc);
 struct sched_class stride_sched_class;
+```
 
 - schedule 完成当前任务状态判断、策略选择、移除、runs 更新、上下文切换及中断状态恢复；无候选者时回退 idle。
 - Stride 以累计 pass 最小为准，通过官方斜堆维护；parent 指针、rq、proc_num 和移除节点状态一致。
@@ -1222,11 +1427,9 @@ struct sched_class stride_sched_class;
 - 真实测试发现首个时间片中 setpriority 导致旧权重预记账偏差后，增加 run_queue 的 stride_running/stride_charge，并在同一运行者重新入队时按新权重校正；增加专门回归检查。
 - sched_select.h 仅在编译/启动时选择；Makefile 的配置戳使策略、观测开关或 DEFS 改变后重编译 sched.o。
 - 保持官方 RR、Stride 测试不变并执行 make grade；另用 ASan/UBSan 检查队列结构、错误操作、回绕、极值与 7000 次加权调度。
-```
 
-### 定量性能测试
+### 阶段 1：定量性能测试
 
-```text
 [PROMPT]
 
 编写同一套真实用户态程序，在五种完整内核策略下分别运行 CPU 等量、不同长度、不同权重和长短 Burst 主动 yield 的负载，每种重复三轮。保留所有真实日志和逐进程指标，生成 CSV 与图表。不能用预先填写的数据替代运行，不能把图表称为终端截图。
@@ -1249,11 +1452,9 @@ struct sched_class stride_sched_class;
 - 决策开销仅覆盖选择区间和轻量探针，不能冒称完整页表/寄存器切换开销。
 - 官方 priority.c 另在普通时间模式运行，保留 acc 和实际比例。Stride/CFS 的有限样本比例允许事先设定的 25% 误差，不强行修改输出凑整数。
 - SJF 使用 A 的历史预测，不赋予它未来作业长度；yield 混合不是实际磁盘 I/O。
-```
 
-### 集成测试和验证
+### 阶段 2：集成测试和验证
 
-```text
 [PROMPT]
 
 补齐阻塞 C 完整编译与测试的接口依赖，并复用队友已提交的检查验证整合后没有破坏已有模块。完成报告中的框架六问、Stride 份额解释和性能结论。
@@ -1273,4 +1474,3 @@ struct sched_class stride_sched_class;
 - RR/Stride/CFS 分别运行 B 的 b_proc 和 b_spin，共 6 次完整系统验证。
 - 生成 report/report.md、report/prompt.md、report/images 下的图表与 code/tests/results 下的原始数据。
 - 最终推送 lab6-member-c 供小组审阅；公共 lab6 的合并通过 PR 处理，不直接覆盖。
-```
