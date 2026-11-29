@@ -236,283 +236,942 @@ Requirements:
 
 ## 成员 B 2413507-蒋林瀞
 
-### 总体任务与约束
-
-以下为根据成员 B 分支代码、专项测试和运行说明整理的四段式任务记录，不是逐字历史对话。
-
-1. 代码范围
-
-负责前序进程管理和 Trap 代码、PCB 调度字段初始化、时钟中断更新、RR 和 CFS 调度算法，以及本人专项测试。
-
-主要文件为 `code/kern/process/proc.c`、`proc.h`、`switch.S`、`code/kern/trap/trap.c`、`trapentry.S`、`code/kern/syscall/syscall.c`、`code/kern/schedule/default_sched.c` 和 `cfs_sched.c`。
-
-保留成员 A 的内存管理、FIFO、SJF 及专项测试。通用调度流程、Stride、算法选择和构建接入由成员 C 负责，涉及公共接口的改动按分工协作。
-
-2. Git 协作规范
-
-开发分支为 lab6-member-b，公共实验分支为 lab6。先检查工作区和远端更新，保留其他成员的提交，使用合并方式接入前置代码，不强制推送或改写公共历史。
-
-保留官方实验标记，在本人完成位置使用学号 2413507，不全文覆盖共享文件，不批量格式化其他成员代码。
-
-3. 环境与测试规范
-
-使用已有 WSL、RISC-V 工具链和 QEMU，环境设置限于当前命令或测试脚本。独立测试调用实际调度源码，不用模拟算法替代。保留官方评分脚本及用户程序，记录真实输出和退出状态。
-
-### 阶段 0：环境检查、源码审计与团队基线同步
+### 阶段 0：仓库检查与前序实验迁移规划
 
 [PROMPT]
 
-任务：检查官方 Lab6 框架、Lab2 至 Lab5 的前序实现、当前分支和其他成员进度，明确 B 的修改位置及调用依赖。
+任务：检查当前 Git 仓库、官方 Lab6 源码和队友开发进度，确定成员 B 所需恢复的前序功能、接口依赖及可能出现的集成问题。
 
-操作要求：先读取真实源码、头文件和构建脚本，再列出待补函数。保留 A 的内存管理和独立算法，不修改其他成员负责文件。
+操作要求：先分析现有代码及历史实现，不直接覆盖文件，不重复实现队友已经完成的功能。
 
-输出要求：给出当前基线、函数分工、结构体差异和验证入口。
+输出要求：给出实际开发基线、缺失函数清单、前序代码迁移方案、模块依赖及测试计划，并继续执行后续阶段。
 
 [RELY]
 
-proc.h、sched.h、trap.h、riscv.h 和 syscall.c 的实际定义；已有内存管理接口；前序进程、Trap 和系统调用实现。
+* 本地官方 lab6.zip 和 lab6.md。
+* Lab2、Lab3、Lab4、Lab5 指导书及已完成的历史代码。
+* origin/lab6、origin/lab5、origin/lab4、origin/lab3、origin/lab2。
+* AGENTS.md 和三人分工细则。
+* git status、git fetch、git log、git diff、git show、git branch。
 
 [GUARANTEE]
 
-明确进程字段、Trap 保存布局、系统调用约定、五项 sched_class 接口及各成员文件范围。
+完成以下工作：
+
+1. 确定并同步成员 B 的开发分支。
+2. 确定官方 Lab6 框架与已有队友代码之间的差异。
+3. 确定本人负责文件中的缺失函数及恢复来源。
+4. 确定 COW、进程调度框架及共享接口的兼容性。
+5. 确定后续独立测试和集成测试方式。
 
 [SPECIFICATION]
 
-Pre-Condition：工作区及远端实验分支可读取。
+仓库基线检查
 
-Post-Condition：区分已有实现和待补位置，确认就绪队列使用链表或斜堆，确认 rq、run_link、time_slice、lab6_run_pool、lab6_stride 和 lab6_priority 的类型。
+Pre-Condition：
 
-Requirements：保留官方注释和测试；前置实现以本组源码及当前接口为依据，避免混用其他版本布局。
+* 已获得本地工作区访问权限。
+* 仓库可能已有队友提交或本人历史修改。
 
-### 阶段 1：迁移进程管理、Trap 和系统调用
+Post-Condition：
+
+* 工作分支基于正确的 Lab6 公共基线。
+* 队友已完成的代码和未提交修改均得到保护。
+* 记录实际使用的 Lab5、Lab6 基线 Commit。
+
+Case 1：若 lab6-member-b 尚不存在，则基于最新 origin/lab6 创建。
+
+Case 2：若 lab6-member-b 已存在，则检查本地与远程历史以及公共分支的新进展，安全地同步必要变更，不改写已有历史。
+
+前序实验迁移分析
+
+Pre-Condition：
+
+* 官方 Lab6 明确依赖 Lab2、Lab3、Lab4、Lab5。
+* Lab6 已引入新的 PCB 字段、调度器接口及系统调用。
+
+Post-Condition：
+
+* 明确每个缺失功能的来源、依赖及适配方式。
+* 区分本人需要恢复的代码和成员 A、C 负责的代码。
+
+Requirements：
+
+* 优先参考已完成的 Lab5 实现，仅在必要时回溯 Lab2–Lab4。
+* 按函数及功能迁移前序代码，不直接 git merge origin/lab5，不整体覆盖 Lab6 文件。
+* 检查 Lab5 中的 COW 实现是否与当前 Lab6 内存管理模块兼容。
+* 若 COW 依赖尚未恢复，则采用完整、正确的普通 fork 复制语义，不引入不完整的 COW 实现，并记录与成员 A 的接口依赖。
+* 检查 trapentry.S、switch.S 等前序底层实现是否已经完整；若存在不属于本人文件范围的缺失，记录并协调，不盲目覆盖。
+* 检查成员 A 的 FIFO、SJF 测试及算法对 PCB 初始字段的要求。
+
+阶段完成后，若未产生实际文件修改，不创建空 Commit。
+
+### 阶段 1：恢复前序进程管理及系统调用功能
 
 [PROMPT]
 
-任务：补齐 proc.c、switch.S、trap.c、trapentry.S 和 syscall.c 中前序实验标记对应的实现，使内核能够创建进程、执行用户程序和完成资源回收。
+任务：补全 code/kern/process/proc.c、code/kern/trap/trap.c 和 code/kern/syscall/syscall.c 中缺失的前序实验实现，使 Lab6 具备完整的进程生命周期管理与用户态系统调用能力。
 
-操作要求：逐个核对函数和字段，保留 Lab6 增加的结构体成员与调用关系；缺少内存接口时记录并交给对应成员协作。
+操作要求：以已完成的 Lab5 代码为主要参考，在保留 Lab6 新增功能的基础上进行迁移和适配。调度字段及定时器更新在下一阶段完成。
 
-输出要求：说明补齐的函数、用户态执行路径和失败资源回收方式。
+输出要求：直接修改实际文件，恢复必要函数，并检查编译及接口兼容性。
 
 [RELY]
 
-proc_struct、context、trapframe、mm_struct、VMA、ELF 程序头；alloc_pages、mm_create、dup_mmap、exit_mmap、user_mem_check 等已有内存接口。
+* origin/lab5 中已实现的 proc.c、proc.h、trap.c、syscall.c。
+* struct proc_struct、struct context、struct trapframe、struct mm_struct。
+* current、idleproc、initproc、proc_list、hash_list、nr_process。
+* setup_kstack、put_kstack、setup_pgdir、put_pgdir、get_pid、set_links、remove_links、hash_proc、unhash_proc。
+* kmalloc、kfree、mm_create、mm_destroy、dup_mmap、exit_mmap、user_mem_check、copy_from_user、copy_to_user。
+* wakeup_proc、schedule、switch_to、local_intr_save、local_intr_restore。
+* SSTATUS_SPP、SSTATUS_SPIE、SSTATUS_SIE、SATP_MODE_SV39。
+* libs/unistd.h、user/libs/syscall.c 和 Lab6 已提供的系统调用表。
 
-使用 fork、exec、exit、wait、yield 和 kill 的既有系统调用号及用户态寄存器约定。
+具体函数声明、结构体字段和宏定义以当前工程真实源码为准。
 
 [GUARANTEE]
 
-补齐 PCB 分配、内核栈、页目录、上下文初始化、进程复制、程序装载、退出等待及调度请求。
+恢复并检查以下函数，包括当前框架实际缺失的相关辅助函数：
 
-支持用户态和内核态的 Trap 保存与恢复，保留其他中断异常处理，完成九个系统调用封装及分发。
-
-[SPECIFICATION]
-
-进程创建
-
-Pre-Condition：内存管理及内核映射已经初始化，父进程状态有效。
-
-Post-Condition：创建 PCB、内核栈和所需地址空间，设置子进程返回现场，建立 PID 和父子关系，再唤醒入队。
-
-Cases：内核线程、普通 fork、共享地址空间、各资源申请阶段失败。
-
-Requirements：失败时按已获得资源清理，登记和链表更新保持一致。
-
-用户程序装载
-
-Pre-Condition：ELF 数据和参数地址经过检查。
-
-Post-Condition：建立程序段及用户栈映射，复制文件数据、清零 BSS，设置入口、用户栈和正确的异常返回状态。
-
-进程退出和等待
-
-Post-Condition：退出后记录状态码并释放地址空间，进入僵尸状态，唤醒等待者；父进程回收 PCB 和内核栈。
-
-Cases：等待已退出子进程、等待仍运行子进程、无匹配子进程、孤儿进程、kill 和主动 yield。
-
-Trap 和系统调用
-
-Post-Condition：U/S 态使用正确的栈和 trapframe，按照真实寄存器约定传递参数及返回值；系统调用返回下一条指令，时钟中断保留被中断指令地址。
-
-Requirements：保留官方测试和接口签名，页表诊断接口通过既有声明调用。
-
-### 阶段 2：更新 PCB 初始化和时钟节拍
-
-[PROMPT]
-
-任务：完成 alloc_proc 中的 Lab6 字段初始化，以及 interrupt_handler 的 IRQ_S_TIMER 更新。
-
-操作要求：保留已完成的进程初始化和其他中断分支，通过统一调度接口传递时钟节拍。
-
-输出要求：列出字段初值和节拍调用路径。
-
-[RELY]
-
+```
 static struct proc_struct *alloc_proc(void);
+void proc_init(void);
+int kernel_thread(int (*fn)(void *), void *arg, uint32_t clone_flags);
+static int copy_mm(uint32_t clone_flags, struct proc_struct *proc);
+static void copy_thread(struct proc_struct *proc, uintptr_t stack,
+                        struct trapframe *tf);
+int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf);
 
-void interrupt_handler(struct trapframe *tf);
+static int load_icode(unsigned char *binary, size_t size);
+int do_execve(const char *name, size_t len, unsigned char *binary, size_t size);
+static int kernel_execve(const char *name, unsigned char *binary, size_t size);
+static int user_main(void *arg);
+static int init_main(void *arg);
 
-list_init、skew_heap_init、clock_set_next_event、ticks、current 和 sched_class_proc_tick。
+int do_exit(int error_code);
+int do_wait(int pid, int *code_store);
+int do_yield(void);
+int do_kill(int pid);
 
-[GUARANTEE]
+void cpu_idle(void);
+void proc_run(struct proc_struct *proc);
 
-rq 为 NULL，run_link 自环，斜堆节点初始化，time_slice 和 lab6_stride 为 0，lab6_priority 为 1。
+void exception_handler(struct trapframe *tf);
+void syscall(void);
+```
 
-CFS 使用的 cfs_vruntime、cfs_sum_exec、cfs_slice_exec 和 cfs_flags 初始为 0。
+恢复 sys_exit、sys_fork、sys_wait、sys_exec、sys_yield、sys_kill、sys_getpid、sys_putc、sys_pgdir 等系统调用处理函数。
 
-定时器分支重新设置下一次事件，增加 ticks，在 current 有效时调用 sched_class_proc_tick(current)。
+若框架已经提供其中某个函数，只检查并完成必要适配，不重复定义。
 
 [SPECIFICATION]
 
-Pre-Condition：PCB 分配成功，或处理器进入已建立的时钟中断入口。
+进程创建与上下文管理
 
-Post-Condition：新 PCB 具有确定的调度初态，尚未入队；时钟事件持续触发，由所选调度类处理时间片或运行统计。
+Pre-Condition：
 
-Requirements：初始化阶段保留其他字段，时钟分支保持 EPC，进程切换仍由统一调度路径执行。
+* 内存管理和进程管理所需基础接口已存在，或具有明确的待集成依赖。
+* 内核栈、页表和 Trap frame 的布局遵循当前 RISC-V 64 位框架。
 
-Validation：通过独立内核检查核对六个基础调度字段，运行实际进程程序观察中断、调度和退出。
+Post-Condition：
 
-### 阶段 3：实现 Round Robin 调度
+* alloc_proc 正确完成原有 PCB 字段初始化。
+* proc_init 正确创建 idleproc、initproc 并设置 current。
+* do_fork 正确分配 PCB、内核栈、PID、地址空间及执行上下文，建立进程关系并唤醒新进程。
+* copy_thread 正确构造首次运行所需的 Trap frame 和 context。
+* proc_run 正确切换 current、地址空间和执行上下文。
+
+Case 1：普通用户进程 fork 后，父进程得到子进程 PID，子进程得到返回值 0，双方具有正确的独立执行上下文及地址空间语义。
+
+Case 2：对于内核线程或共享地址空间的情况，正确处理 mm 引用计数及共享语义。
+
+Case 3：资源分配失败或创建过程失败时，释放已分配资源，不遗留无效 PCB、链表节点、PID 或内核栈。
+
+Requirements：
+
+* 保留正确的进程登记、唤醒顺序及临界区保护。
+* 不将 Lab4 的简单 copy_mm 占位逻辑错误恢复至 Lab6。
+* 不使用不适用于 Sv39 的旧式页表切换实现。
+* 不复制 Lab5 中已经被 Lab6 框架替换的调度策略。
+
+用户程序加载与进程退出
+
+Pre-Condition：
+
+* ELF 加载、用户地址空间及 Trap 返回所需接口可用。
+
+Post-Condition：
+
+* load_icode 正确加载 ELF 段、建立用户栈及 Trap frame。
+* do_execve 正确替换进程映像。
+* kernel_execve、user_main、init_main 形成正确的首个用户进程启动链路。
+* do_exit、do_wait、do_yield、do_kill 形成完整的进程控制与回收闭环。
+
+Case 1：正常退出时，正确处理地址空间、进程状态、父进程唤醒及子进程重新托管。
+
+Case 2：父进程等待尚未退出的子进程时，正确睡眠并在适当时机被唤醒。
+
+Case 3：回收僵尸进程时，正确返回退出状态并释放 PCB、内核栈等资源。
+
+Case 4：非法 PID、非法用户指针、无子进程及重复 kill 等情况按照原有接口语义处理。
+
+Requirements：
+
+* 不能让正在运行的进程提前释放自身仍在使用的内核栈。
+* 保证 idleproc、initproc 的特殊语义。
+* 保留 Lab5 的用户指针安全检查。
+* COW 相关路径必须与内存管理实现保持一致，禁止仅恢复部分 COW 接口。
+
+异常处理与系统调用
+
+Pre-Condition：
+
+* Trap frame、系统调用编号及用户态封装遵循当前 Lab6 定义。
+
+Post-Condition：
+
+* exception_handler 正确识别并分发用户态系统调用以及其他需要处理的异常。
+* syscall 正确提取系统调用编号和参数，进行合法性检查，并将返回值写回约定寄存器。
+* 原有系统调用及 Lab6 新增系统调用能够共存。
+
+Requirements：
+
+* 保留 Lab6 已提供的 sys_gettime、sys_lab6_set_priority 及对应系统调用表项。
+* 根据当前 syscall 表计算有效编号范围，不能沿用 Lab5 的固定编号上界。
+* 不重复定义 syscalls 数组或 NUM_SYSCALLS。
+* 正确处理 ecall 的 epc 更新。
+* 保留当前 Lab6 的 Trap 返回和重新调度路径。
+* 不引入 Lab3 的定时关机逻辑。
+* 若普通用户进程使用非 COW 复制，应采用与之匹配的异常处理及用户内存访问语义。
+
+阶段验证
+
+检查目标文件能否通过编译，并检查进程创建、加载、退出、等待及系统调用链路。
+
+若因成员 C 的 schedule 或其他未完成模块无法链接、启动，明确记录缺失符号及原因，完成本人可独立进行的编译和代码验证，不越权补写队友模块。
+
+阶段完成后提交：
+
+`lab6: restore member B process management prerequisites`
+
+### 阶段 2：更新 PCB 初始化与时钟中断
 
 [PROMPT]
 
-任务：在 default_sched.c 中实现 RR 的全部接口，以队尾入队、队首选择和时间片轮转分配 CPU。
+任务：完成 Lab6 功能模块一的任务一和任务二，在前序进程管理及中断处理基础上，使 PCB 和时钟节拍支持新的调度框架。
 
-操作要求：复用框架链表、le2proc 和断言，保持公共接口及进程字段含义。
+操作要求：修改 code/kern/process/proc.c 和 code/kern/trap/trap.c 中对应 Lab6 标记位置，保留已有进程管理及异常处理逻辑。
 
-输出要求：完成 default_sched_class，名称为 RR_scheduler，并说明时间片处理。
+输出要求：完成实际代码修改，验证初始化状态和时钟驱动行为。
 
 [RELY]
 
-run_queue 的 run_list、proc_num、max_time_slice 和 lab6_run_pool；proc_struct 的 rq、run_link、time_slice 和 need_resched。
-
-使用 list_init、list_add_before、list_del_init、list_empty、list_next、le2proc 和 MAX_TIME_SLICE。
+* struct proc_struct 中的 rq、run_link、time_slice、lab6_run_pool、lab6_stride、lab6_priority、need_resched。
+* list_init、skew_heap_init。
+* struct run_queue、struct sched_class。
+* IRQ_S_TIMER、clock_set_next_event、ticks、current。
+* sched_class_proc_tick、trap、schedule。
+* Lab6 已提供的 lab6_set_priority。
+* 成员 A 的 SJF 对 time_slice 和 lab6_stride 初值的约定。
 
 [GUARANTEE]
 
+```
+static struct proc_struct *alloc_proc(void);
+void interrupt_handler(struct trapframe *tf);
+```
+
+保留并检查：
+
+```
+void lab6_set_priority(uint32_t priority);
+```
+
+[SPECIFICATION]
+
+alloc_proc
+
+Pre-Condition：
+
+* 已完成前序实验所需的 PCB 初始化逻辑。
+* 新进程尚未加入就绪队列。
+
+Post-Condition：
+
+* 原有 PCB 字段保持正确初始化。
+* rq 初始为空指针。
+* run_link 初始化为独立的空链表节点。
+* time_slice 初始为 0。
+* lab6_run_pool 初始化为合法的空斜堆节点。
+* lab6_stride 初始为 0。
+* lab6_priority 初始化为合法默认优先级 1。
+
+Case 1：PCB 分配成功时，所有旧字段和新调度字段均具有确定初值。
+
+Case 2：PCB 分配失败时，返回 NULL，不访问无效内存。
+
+Requirements：
+
+* 不在 alloc_proc 中提前将进程加入运行队列。
+* 保持成员 A 的 SJF 算法依赖的零值初始化语义。
+* 不破坏 Stride 相关字段及其布局。
+
+interrupt_handler
+
+Pre-Condition：
+
+* Trap 入口已完成上下文保存。
+* 调度框架在正常时钟中断工作阶段已经完成初始化。
+* current 在早期启动阶段可能为空。
+
+Post-Condition：
+
+* 每次 S 模式时钟中断正确设置下一次时钟事件。
+* 每次有效时钟中断使 ticks 增加一次。
+* current 有效时，每个时钟节拍调用一次 sched_class_proc_tick(current)。
+* 具体调度算法负责时间片及重新调度标记的更新。
+* 其他中断原因的处理行为保持正确。
+
+Case 1：current 为空时，只完成时钟维护及必要计数，不调用需要有效进程的调度接口。
+
+Case 2：current 为普通进程时，通过统一调度接口转交节拍，不在 interrupt_handler 中直接实现 RR、Stride 或 CFS。
+
+Case 3：current 为 idleproc 时，遵循调度框架已有的 idle 特殊处理。
+
+Requirements：
+
+* 不再使用 Lab3 的固定次数关机机制。
+* 不依赖每 100 ticks 才设置 need_resched 的旧逻辑。
+* 不直接在 IRQ_S_TIMER 分支中执行 schedule。
+* 保持现有 trap() 对用户态返回时重新调度的处理。
+* 不修改异步时钟中断对应的 epc。
+* 检查已有 print_ticks 和 DEBUG_GRADE 的行为，避免旧的调试终止机制干扰持续调度或官方测试。
+
+保留官方 Lab6 标记，将本人完成的两个 YOUR CODE 替换为 2413507。
+
+阶段完成后提交：
+
+`feat(lab6): initialize scheduling fields and enable timer-driven scheduling`
+
+### 阶段 3：实现 RR 时间片轮转调度算法
+
+[PROMPT]
+
+任务：在 code/kern/schedule/default_sched.c 中实现完整的 Round Robin 调度类，完成官方 Lab6 功能模块二。
+
+操作要求：基于现有 struct sched_class、struct run_queue 和 struct proc_struct 实现算法，不修改通用调度框架或官方测试。
+
+输出要求：实现五项调度接口及 default_sched_class，完成必要的编译和基础行为检查。
+
+[RELY]
+
+* struct sched_class：name、init、enqueue、dequeue、pick_next、proc_tick。
+* struct run_queue：run_list、proc_num、max_time_slice、lab6_run_pool。
+* struct proc_struct：rq、run_link、time_slice、need_resched、state。
+* MAX_TIME_SLICE，当前官方定义为 5。
+* list_init、list_add_before、list_del_init、list_next、list_empty、le2proc、assert。
+* sched.c 中的调度类调用流程。
+* tools/test_lab6.c 中的官方 RR 测试。
+* 成员 A 已实现的 FIFO 和 SJF 队列约定。
+
+[GUARANTEE]
+
+```
 static void RR_init(struct run_queue *rq);
-
 static void RR_enqueue(struct run_queue *rq, struct proc_struct *proc);
-
 static void RR_dequeue(struct run_queue *rq, struct proc_struct *proc);
-
 static struct proc_struct *RR_pick_next(struct run_queue *rq);
-
 static void RR_proc_tick(struct run_queue *rq, struct proc_struct *proc);
 
 struct sched_class default_sched_class;
+```
 
 [SPECIFICATION]
 
 RR_init
 
-Pre-Condition：运行队列已经分配。
+Pre-Condition：
 
-Post-Condition：初始化空链表和零计数，清空堆根；保留正的最大时间片，非法最大值改为 MAX_TIME_SLICE。
+* rq 指向有效的运行队列对象，尚未初始化或处于允许重新初始化的空队列状态。
+
+Post-Condition：
+
+* run_list 为空链表。
+* proc_num 为 0。
+* max_time_slice 被初始化为合法值。
+* 对零初始化的独立运行队列，max_time_slice 必须等于 MAX_TIME_SLICE。
+* 不使用的斜堆根节点处于确定的空状态。
+
+Requirements：
+
+* 与 sched_init 和官方独立测试兼容。
+* 不破坏框架中明确配置的合法时间片参数。
 
 RR_enqueue
 
-Pre-Condition：目标节点尚未入队。
+Pre-Condition：
 
-Post-Condition：追加到队尾，更新 rq 和 proc_num；保留合法剩余时间片，将零、负值和超上限值补为最大时间片。
+* proc 是允许加入就绪队列的进程。
+* proc 当前不在运行队列中。
+* rq 已正确初始化。
+
+Post-Condition：
+
+* proc 被插入运行队列尾部。
+* proc->rq 指向当前队列。
+* proc_num 增加 1。
+* 原有队列顺序保持不变。
+
+Case 1：进程剩余时间片为 0、负数或超过最大时间片时，将其调整为有效的完整时间片。
+
+Case 2：进程具有合法剩余时间片时，保留该剩余时间片。
+
+Requirements：
+
+* 防止重复入队导致链表损坏。
+* 不随意清除进程的 need_resched。
+* 不将 idleproc 作为普通就绪进程处理。
 
 RR_dequeue
 
-Pre-Condition：进程属于指定队列且计数有效。
+Pre-Condition：
 
-Post-Condition：移除节点并恢复自环，减少计数，保留最近队列指针和剩余时间片。
+* proc 确实位于指定运行队列。
+* proc_num 大于 0。
+
+Post-Condition：
+
+* proc 从运行队列中移除。
+* run_link 恢复为独立节点。
+* proc_num 减少 1。
+* 其他进程的相对顺序不变。
+
+Requirements：
+
+* 对非法重复出队、错误队列等情况采用符合现有框架的断言或防护机制。
+* rq 字段的处理应与通用调度框架及其他调度类约定一致。当前 FIFO、SJF 实现将其保留为最后所属队列，使用 run_link 判断实际链表成员资格。
+* 不错误地重置剩余时间片。
 
 RR_pick_next
 
-Post-Condition：空队列返回 NULL，非空队列返回队首，选择操作保持队列及计数原值。
+Pre-Condition：
+
+* rq 已完成初始化。
+
+Post-Condition：
+
+* 不修改运行队列结构和进程计数。
+
+Case 1：队列非空时，返回队首进程。
+
+Case 2：队列为空时，返回 NULL。
+
+Requirements：
+
+* 选择与出队应相互独立，由通用调度框架负责后续 dequeue。
 
 RR_proc_tick
 
-Post-Condition：正时间片递减，到零后请求重新调度；零或负值处理为零，保留已有重调度请求。
+Pre-Condition：
 
-Cases：空队列、单进程、多个进程、中间节点移除、重新入队、非法时间片、重复入队和错误队列出队。
+* proc 为当前需要处理时钟节拍的有效进程。
 
-Validation：按 A/B/C 到达顺序验证轮转，改变最大时间片并比较执行轨迹及切换次数。
+Post-Condition：
 
-### 阶段 4：实现 CFS 调度
+* 正确更新剩余时间片及 need_resched。
 
-[PROMPT]
+Case 1：剩余时间片大于 0 时，每个节拍减少一次。
 
-任务：在 cfs_sched.c 中实现基于加权虚拟运行时间的单核 CFS，复用当前调度类接口和就绪链表。
+Case 2：剩余时间片耗尽时，设置 need_resched。
 
-操作要求：使用 proc.h 中 B 负责的 CFS 字段，队列基线保存在算法内部，保留 A/C 的算法实现。
+Case 3：剩余时间片已为 0 时，不继续减为负数，并确保重新调度需求能够生效。
 
-输出要求：完成 cfs_sched_class，名称为 CFS_scheduler，说明虚拟时间、抢占和唤醒放置规则。
+Requirements：
 
-[RELY]
+* 不直接调用 schedule。
+* 不修改就绪队列。
+* 不清除已有的重新调度标记。
 
-run_queue、sched_class 和链表接口；lab6_priority、cfs_vruntime、cfs_sum_exec、cfs_slice_exec、cfs_flags 及 CFS_F_PLACED。
+default_sched_class
 
-内核为单 hart，运行进程已出队；框架选取后再调用出队接口。
+Post-Condition：
 
-[GUARANTEE]
+* 五个函数指针均绑定至正确的 RR 实现。
+* name 必须为官方测试所要求的 "RR_scheduler"。
+* 可通过现有 sched_class 接口独立运行。
 
-实现 CFS_init、CFS_enqueue、CFS_dequeue、CFS_pick_next 和 CFS_proc_tick，并正确绑定调度类。
+阶段验证
 
-选择最小虚拟时间，相等时保持到达顺序；每节拍按当前权重累计虚拟时间和运行统计。
+检查官方 RR 测试所验证的所有行为，并尽可能通过独立测试验证队列顺序、时间片耗尽和重新入队。
 
-[SPECIFICATION]
+若成员 C 尚未完成 Stride 或统一 schedule，不能据此宣称完整 make grade 已通过，也不要修改官方评分脚本来绕过依赖。
 
-Pre-Condition：队列完成初始化，目标进程的 CFS 字段具有有效初态或历史。
+保留官方任务注释，将 YOUR CODE 替换为 2413507。
 
-Post-Condition：入队和出队维护链表、计数和归属，保留累计历史，选择接口保持队列顺序。
+阶段完成后提交：
 
-权重与记账：将优先级限制在 1 至 1024，零按 1 处理，每节拍增量为 floor(2^20/weight)。使用 uint64 虚拟时间及有符号模差，活跃值比较距离小于半个计数空间。
+`feat(lab6): implement round-robin scheduler`
 
-抢占：目标周期为 max(10,2×可运行进程数)，按权重计算理想时间片，最小运行粒度为两个节拍；单进程持续运行，已有重调度标志保持原值。
-
-新进程与唤醒：新任务放在当前基线，睡眠补偿最多保留半个目标周期；重新入队保留虚拟时间，准备运行时清零片段计数。
-
-数值边界：cfs_slice_exec 达到 UINT32_MAX 后饱和；最大权重仍得到正的虚拟时间增量；运行中改权保留历史。
-
-Cases：空队列、相等和不等虚拟时间、长期等权及加权竞争、新任务加入、长期睡眠后唤醒、回绕和计数上限。
-
-Requirements：内部队列状态支持实验内核的单运行队列，线性扫描选取，保留官方接口和其他算法字段含义。
-
-### 阶段 5：专项测试、进程集成与结果记录
+### 阶段 4：Challenge 2——实现简化版 Linux CFS
 
 [PROMPT]
 
-任务：为 RR、CFS 及 B 的进程管理实现编写独立专项测试，直接调用生产接口，记录预期值、实际值和退出状态。
+任务：新增 code/kern/schedule/cfs_sched.c，实现适配当前单核 uCore 调度框架的简化版 Completely Fair Scheduler。
 
-操作要求：宿主机测试隔离无关内核依赖；真实 Trap 和进程生命周期通过 QEMU 验证；测试插入的 PCB 断言仅用于临时构建副本。
+该任务虽然不计入官方成绩，但属于本组约定的完整实验内容。
 
-输出要求：提交测试源码、运行脚本、运行说明和实际结果，保持测试失败对应非零退出状态。
+参考官方指导书中的 CFS 资料及传统 Linux CFS 的核心设计：
+
+https://docs.linuxkernel.org.cn/scheduler/sched-design-CFS.html
+
+操作要求：
+
+* 不移植完整 Linux 调度器。
+* 重点实现虚拟运行时间、权重、公平选择、运行时间更新和抢占机制。
+* 使用现有 sched_class 接口，保证可以与 RR、Stride、FIFO、SJF 独立运行。
+* 允许在 proc.h 中添加必要的 CFS 专用字段，并在 alloc_proc 中完成初始化。
+* 不复用 lab6_stride 保存 CFS 虚拟运行时间，避免破坏 Stride 和 SJF。
+* 采用适合当前教学内核规模的简单数据结构，不强制引入红黑树。
+* 默认采用启动时选择一种算法的模式，不要求运行中热切换。
+
+输出要求：完成 CFS 调度类及必要的 PCB 扩展，向成员 C 提供准确的算法注册和性能测试接口说明。
 
 [RELY]
 
-default_sched_class、cfs_sched_class、现有调度字段和链表；QEMU 中实际的 fork、exec、wait、kill、yield 和用户访问检查。
+* struct sched_class、struct run_queue、struct proc_struct。
+* list_entry_t 及相关链表操作。
+* current、idleproc、need_resched、time_slice。
+* lab6_priority、lab6_set_priority。
+* MAX_TIME_SLICE。
+* uint64_t 等现有整数类型。
+* 当前 uCore 单核执行及关中断临界区约定。
+* 成员 C 负责的统一调度算法选择机制。
 
 [GUARANTEE]
 
-RR 检查初始化、空队列、计数、到达顺序、时间片合法化、节拍和重新调度标志。
+新增以下接口：
 
-CFS 检查选取、虚拟时间、权重、抢占粒度、长期份额、新任务及睡眠补偿。
+```
+static void CFS_init(struct run_queue *rq);
+static void CFS_enqueue(struct run_queue *rq, struct proc_struct *proc);
+static void CFS_dequeue(struct run_queue *rq, struct proc_struct *proc);
+static struct proc_struct *CFS_pick_next(struct run_queue *rq);
+static void CFS_proc_tick(struct run_queue *rq, struct proc_struct *proc);
 
-提供 b_proc 和 b_spin，验证进程操作、时钟抢占和内存回收。
+struct sched_class cfs_sched_class;
+```
+
+必要时新增 CFS 专用 PCB 字段、内部权重计算、虚拟运行时间更新等辅助函数。
+
+同时更新 alloc_proc，使所有 CFS 新增字段具有明确初值。
 
 [SPECIFICATION]
 
-Pre-Condition：测试进程、节点和队列已按真实接口初始化。
+CFS 核心行为
 
-Post-Condition：每项输出预期和实际结果，汇总检查数、通过数和失败数，以退出码表达整体结果。
+Pre-Condition：
 
-Cases：RR 的 30 节拍轮转和多种最大时间片；CFS 的 1:1:1、1:2、1:2:4 和 1:8 权重；新任务、睡眠唤醒、非法操作和数值边界。
+* 当前运行环境为单核 uCore。
+* 任一普通进程在同一时刻最多属于一个就绪队列。
+* 运行进程与等待调度的就绪进程由统一调度框架管理。
 
-进程集成：在 RR、CFS 下分别运行 b_proc、b_spin，检查六个基础调度字段、用户程序结束标记和 init check memory pass；Stride 的对应运行由 C 的统一入口扩展。
+Post-Condition：
 
-Requirements：调用实际算法源码，保留官方评分程序及断言，不以减少检查或替换算法取得通过结果。
+* 每个进程拥有独立的虚拟运行时间 vruntime。
+* 实际运行时间越长，vruntime 相应增加。
+* 权重越大，相同实际运行时间对应的 vruntime 增量越小。
+* 长期竞争 CPU 的进程按照权重获得大致成比例的 CPU 时间。
+* 当就绪队列为空时，返回 NULL，由框架处理 idleproc。
 
-Validation：宿主机 RR/CFS 共 121 项；QEMU 验证进程创建、替换、等待、终止、时钟和退出回收。
+Requirements：
 
-### 最终交付要求
+* 使用整数或定点运算，不在内核中引入浮点运算。
+* 优先使用足够宽的无符号整数保存 vruntime。
+* 对权重为 0、极端权重、计算精度丢失和整数溢出制定明确的处理策略。
+* 允许将当前 lab6_priority 映射为 CFS 权重，不需要引入完整 Linux nice 值映射表。
+* 相同权重下应具有近似公平的 CPU 时间分配。
+* 明确本实现是简化的传统 CFS，不声称与现代 Linux 调度器完全等价。
 
-提交 B 的源码、独立测试、运行说明和原始结果。通过本组统一接口与其他成员集成，保留各成员的原始 Git 提交和正式评分入口。
+CFS_init
+
+Post-Condition：
+
+* 建立空运行队列。
+* 初始化进程计数及 CFS 所需的队列状态。
+* 初始化用于控制新进程虚拟运行时间的单调基准 min_vruntime 或等价机制。
+
+Requirements：
+
+* 如果采用模块内部状态而非 run_queue 新字段，必须明确当前只支持一个活动 CFS 运行队列，初始化时正确重置状态。
+* 若需要 run_queue 新增字段，提供给成员 C 明确的变更建议，不擅自修改 sched.h。
+* 不破坏其他调度类的共享字段。
+
+CFS_enqueue
+
+Pre-Condition：
+
+* 进程未处于就绪队列中。
+* CFS 运行队列已完成初始化。
+
+Post-Condition：
+
+* 将进程加入就绪队列。
+* 正确维护 rq、run_link 和 proc_num。
+* 按照既定规则维护进程的 vruntime。
+
+Case 1：新创建进程不能因初始 vruntime 为 0 而在长期运行的系统中获得不合理的 CPU 优势，应根据当前调度基准设置合理初值。
+
+Case 2：已经运行过的进程重新入队时，保留其有效运行时间历史，不能每次入队都重置 vruntime。
+
+Case 3：睡眠进程重新唤醒时，应限制其过度落后于当前虚拟时间基准所带来的优势，避免无限制的补偿运行。
+
+Requirements：
+
+* 明确最小虚拟运行时间基准的更新规则。
+* 考虑当前运行进程不在就绪队列中的情况。
+* 不因入队操作而破坏公平性或造成重复入队。
+
+CFS_dequeue
+
+Post-Condition：
+
+* 正确移除指定进程。
+* 同步维护链表、队列归属约定和 proc_num。
+* 保留进程的累计运行时间及 vruntime。
+
+CFS_pick_next
+
+Case 1：运行队列为空时返回 NULL。
+
+Case 2：运行队列非空时选择 vruntime 最小的进程。
+
+Case 3：多个进程具有相同 vruntime 时，采用稳定、可解释的决胜规则，例如保持入队先后顺序。
+
+Requirements：
+
+* 选择操作不得直接将进程出队。
+* 明确所用数据结构及选择操作的时间复杂度。
+* 允许采用链表扫描，但后续报告需说明与经典 CFS 红黑树设计的差异。
+
+CFS_proc_tick
+
+Pre-Condition：
+
+* proc 为当前正在运行的普通进程。
+* 由统一调度框架传递时钟节拍。
+
+Post-Condition：
+
+* 每个有效时钟节拍只统计一次实际运行时间。
+* 根据当前进程权重增加 vruntime。
+* 正确维护单调虚拟时间基准。
+* 在达到合理的抢占条件时设置 need_resched。
+
+Case 1：存在其他就绪进程时，根据虚拟运行时间差异、最小运行粒度或合理的最大连续运行时间触发重新调度。
+
+Case 2：没有其他就绪进程时，不进行不必要的频繁抢占。
+
+Case 3：优先级或权重发生变化时，后续运行时间按照更新后的合法权重进行计算，不错误地重置历史 vruntime。
+
+Requirements：
+
+* 保证公平性，不允许某个进程因整数除法得到永久为零的 vruntime 增量。
+* 防止连续运行时间及虚拟运行时间计算发生错误溢出。
+* 在实现中说明数值处理和抢占阈值的设计依据。
+* 不直接在时钟节拍函数中执行上下文切换。
+* 不依赖大量调试输出实现调度统计。
+
+对外集成
+
+导出 cfs_sched_class，并记录以下信息供成员 C 使用：
+
+* 调度类符号及名称。
+* 所需头文件及 PCB 字段。
+* 权重来源和优先级映射。
+* 运行时间统计的单位。
+* 调度参数及其默认值。
+* 所需的统一算法选择声明。
+* 测试入口和性能评估注意事项。
+
+不自行修改成员 C 负责的统一算法选择机制。
+
+阶段完成后提交：
+
+`feat(lab6): implement simplified CFS scheduler`
+
+### 阶段 5：进程管理、RR 和 CFS 专项测试
+
+[PROMPT]
+
+任务：在 code/tests/rr_cfs/ 下新增独立测试程序及运行脚本，验证前面各阶段实现的正确性、边界情况及调度公平性。
+
+测试设计与调度算法实现分离。测试必须实际调用前面实现的函数或调度类接口，不能重新实现一套测试专用调度算法代替真实代码。
+
+操作要求：
+
+* 优先复用成员 A 的独立测试组织方式。
+* 阅读 code/tests/fifo_sjf/ 中的测试框架，尽量减少重复基础设施。
+* 在不修改官方测试和构建配置的前提下，建立可重复执行的专项测试入口。
+* 需要内核启动的测试可采用独立临时测试构建或由成员 C 提供的统一运行入口。
+* 如果完整内核测试受队友进度限制，先完成独立测试，并准确记录暂未执行的集成测试。
+
+输出要求：提供实际测试代码、运行方法、断言、测试结果及必要日志。
+
+[RELY]
+
+* default_sched_class、cfs_sched_class。
+* struct proc_struct、struct run_queue、MAX_TIME_SLICE。
+* tools/test_lab6.c、tools/grade.sh、tools/inject.py。
+* 成员 A 的 tests/fifo_sjf/ 测试组织方式。
+* user/priority.c。
+* 当前工程的 make、make qemu、make grade 及适用的 GDB 调试方式。
+
+[GUARANTEE]
+
+新增以下测试功能：
+
+* RR 队列与时间片专项测试。
+* CFS 虚拟运行时间、权重与公平性专项测试。
+* PCB 初始化和进程管理回归测试方案及可执行测试。
+* 时钟驱动调度验证。
+* 可重复执行的测试入口和真实结果记录。
+* 向成员 C 提供性能评估接口及数据解释。
+
+[SPECIFICATION]
+
+RR 专项测试
+
+至少覆盖以下场景：
+
+1. 空运行队列初始化及空队列选择。
+2. 单进程入队、选择、出队。
+3. 多进程按照入队顺序轮转。
+4. proc_num 与实际链表节点数一致。
+5. 时间片为零时入队后的重新分配。
+6. 合法剩余时间片得到保留。
+7. 非法时间片得到正确调整。
+8. 时间片从 1 减少到 0 时触发 need_resched。
+9. 时间片耗尽后不会继续减少为负数。
+10. 进程重新入队后的轮转顺序。
+11. 重复入队、重复出队及错误队列的防护行为。
+12. 不同最大时间片对轮转频率和调度行为的影响。
+
+每项测试均明确输入状态、预期状态和实际状态。
+
+CFS 专项测试
+
+至少覆盖以下场景：
+
+1. 空队列、单进程及多进程。
+2. 相同 vruntime 时的稳定选择行为。
+3. 最小 vruntime 进程的选择。
+4. 运行时间统计和 vruntime 增量计算。
+5. 相同权重进程的长期公平性。
+6. 不同权重进程的 CPU 时间分配比例，例如 1:2、1:2:4。
+7. 新进程加入长期运行系统后的初始 vruntime。
+8. 睡眠及重新唤醒后的公平性。
+9. 进程出队和重新入队后运行历史的保留。
+10. 零权重、极端权重、整数溢出和精度边界。
+11. 抢占条件及 need_resched 的设置。
+12. 没有其他就绪进程时避免不必要的抢占。
+
+对于公平性测试：
+
+* 使用确定、可重复的负载和足够长的运行周期。
+* 记录各进程权重、实际获得的运行 ticks、理论 CPU 份额及实际 CPU 份额。
+* 在测试前设定合理误差范围，并解释启动阶段和调度粒度带来的偏差。
+* 不得根据测试失败结果任意放宽容差以宣称通过。
+* 区分模拟时钟节拍测试与真实 QEMU 用户进程运行结果。
+
+进程管理回归测试
+
+至少检查：
+
+* 新 PCB 原有字段及六个 Lab6 调度字段的初始化。
+* fork 的父子返回值语义。
+* 用户进程正常启动、退出、wait 和资源回收。
+* yield、kill 与调度状态的正确衔接。
+* Lab6 新增 gettime 和 setpriority 系统调用。
+* 用户态异常处理及非法访问的安全性。
+* 内存检查结果及是否存在异常资源泄漏。
+
+根据实际可用的内核测试入口选择适当的测试方式。
+
+时钟中断与抢占测试
+
+验证：
+
+* ticks 持续递增。
+* 每次时钟中断正确触发调度类的节拍处理。
+* RR 时间片耗尽后通过已有调度路径完成进程切换。
+* CFS 在没有主动 yield 的 CPU 密集型任务之间能够进行抢占。
+* 不存在旧 Lab3 定时关机或周期性强制重新调度对实验结果的干扰。
+
+测试真实性
+
+Requirements：
+
+* 不修改官方 tools/test_lab6.c、tools/grade.sh、tools/inject.py。
+* 不在正式内核中遗留只为测试服务的硬编码逻辑。
+* 不伪造 PASS、运行日志、截图或性能数据。
+* 专项测试记录实际使用的算法、命令、结果和环境。
+* 测试失败时保留真实错误，分析原因并修复，不删除失败用例以获得通过。
+* 专项测试通过不等价于完整内核集成测试通过。
+* 如使用宿主机测试框架，必须调用真实调度实现，并明确它无法覆盖 RISC-V Trap 和上下文切换等行为。
+
+阶段完成后提交：
+
+`test(lab6): add process and RR CFS regression tests`
+
+### 阶段 6：集成验证、问题修复及实验报告素材收集
+
+[PROMPT]
+
+任务：对成员 B 的全部功能进行最终检查，结合执行时的最新队友进度进行必要的集成验证，收集实验报告和答辩所需素材。
+
+操作要求：检查全部改动、测试及 Git 历史。只修复属于本人负责范围的问题，不代替成员 A 或成员 C 完成其任务。
+
+输出要求：提供真实验收结果、修改文件清单、Commit 清单、测试记录、接口交接说明和未解决问题。
+
+[RELY]
+
+* 前面各阶段完成的全部代码。
+* 最新 origin/lab6 及队友已完成的实现。
+* 官方 Lab6 指导书和实验报告模板。
+* make、make qemu、make grade。
+* Git diff、Git log 及实际测试输出。
+
+[GUARANTEE]
+
+完成以下工作：
+
+1. 成员 B 全部代码审查。
+2. 独立测试及可执行的完整集成测试。
+3. 官方注释及学号检查。
+4. 实验报告素材收集。
+5. RR、CFS 对外接口交接。
+6. Git 提交检查及个人分支 Push。
+
+[SPECIFICATION]
+
+最终代码检查
+
+Post-Condition：
+
+* 本人负责的前序功能及 Lab6 新功能全部实现。
+* 不存在本人应补全但仍未完成的官方任务位置。
+* 不存在无关的文件修改和重复定义。
+* 原有进程管理及系统调用行为保持正确。
+* RR、CFS 能够通过统一调度接口接入。
+* SJF、FIFO、Stride 所依赖的共享 PCB 字段未被破坏。
+
+集成测试
+
+Case 1：若成员 A、C 的必要模块已完成，则在安全同步队友代码后，执行实际适用的 make clean、make、make qemu 和 make grade。
+
+检查官方 priority 用户程序、RR 测试、Stride 测试、内存管理自检和用户进程退出结果。
+
+分别验证 RR、CFS 在成员 C 提供的统一算法选择机制下的运行行为。
+
+Case 2：若队友模块尚未完成，则完成本人可执行的编译和独立测试，记录完整集成测试被阻塞的具体原因及所需接口。
+
+Requirements：
+
+* 官方 make grade 同时依赖 RR 和 Stride，不将成员 C 的未完成任务作为成员 B 算法实现错误处理。
+* 官方评分脚本使用 /tmp/lab6_grade，避免多个 make grade 实例并发冲突。
+* 检查官方测试所要求的真实输出，不凭空假定评分分数。
+* 区分预期的实验结束信息和真正的内核 panic、断言失败或死循环。
+* QEMU 测试使用合理的退出或超时管理，不遗留后台进程。
+* 若出现实际 Bug，修复后重新运行相关测试并单独提交具有描述性的 Commit。
+
+实验报告素材收集
+
+本阶段不生成 report.md 或 prompt.md，但应保留以下真实资料：
+
+开发过程
+
+* 实际使用的 AI 编程工具和底层模型（能确认时记录）。
+* 本次各阶段使用的原始提示词及后续真实迭代提示词。
+* 每个功能模块的修改文件、函数、核心设计和对应 Commit。
+* 实际出现的编译错误、运行错误、原因分析及修复过程。
+* 若未出现某类错误，如实记录，不编造迭代过程。
+
+官方功能模块一
+
+为后续与成员 C 共同完成六项理解题收集源码证据：
+
+1. struct sched_class 各函数指针的作用与调用时机。
+2. Lab5 与 Lab6 调度队列及数据结构的差异；若 Lab5 没有对应 run_queue 结构，明确说明。
+3. sched_init、wakeup_proc、schedule 的实现及变化。
+4. 从 kern_init 到调度器初始化完成的过程。
+5. 从时钟中断到 proc_tick、need_resched、schedule、proc_run、switch_to 的调用关系，收集后续绘制流程图所需的信息。
+6. 添加新调度算法及切换算法所需的接口和代码位置。
+
+官方功能模块二：RR
+
+收集后续回答以下问题所需的材料：
+
+* Lab5 和 Lab6 中至少一个实现发生变化的函数及具体差异。
+* RR 五项调度接口的实现方式。
+* 关键链表操作与边界情况处理。
+* QEMU 中实际观察到的调度现象。
+* make grade 的真实输出。
+* RR 的优缺点及时间片大小对性能的影响。
+* 如何扩展支持优先级的 RR。
+* 当前实现为何不具备完整多核调度能力，以及多核扩展需要的同步和负载均衡机制。
+
+Challenge 2：CFS
+
+收集以下内容：
+
+* 虚拟运行时间和权重的计算公式。
+* 新进程、睡眠进程和运行进程的 vruntime 更新规则。
+* 最小 vruntime 选择及抢占机制。
+* 不同权重下的理论与实际 CPU 时间比例。
+* 公平性测试数据。
+* 简化版 CFS 与经典 Linux CFS 的实现差异。
+* 当前数据结构的时间复杂度、局限性和改进方向。
+
+测试证据
+
+保存实际执行的：
+
+* 编译及运行命令。
+* 独立测试输出。
+* QEMU 运行结果。
+* make grade 输出（如果已具备完整运行条件）。
+* RR 时间片及轮转顺序验证结果。
+* CFS 权重和公平性验证结果。
+* 必要的 GDB 调试观察结果。
+
+如果可以获取真实终端截图，可保存至 report/images/，使用清晰的 member_b_ 文件名前缀。
+
+如果当前环境无法截图，保存真实日志并给出后续手动截图所需的完整命令和操作位置。不要生成模拟终端截图冒充实际运行结果。
+
+不覆盖队友已有的截图和报告材料。
+
+Git 最终检查
+
+* 检查 git status、git diff --check 和 git log。
+* 确认各阶段已经独立提交。
+* 确认所有 Commit 均未添加 AI Co-authored-by trailer。
+* 确认未提交无关文件和构建产物。
+* 正常 Push 至 origin/lab6-member-b。
+* 不擅自合并至 lab6，不修改其他实验分支。
+* 本阶段不提前清理公共分支的 README、AGENTS 或其他队友协作材料。
+
+最终小组交付结构遵守助教要求：
+
+```
+lab6 分支
+├── code/
+└── report/
+    ├── report.md
+    ├── prompt.md
+    └── images/
+```
+
+当前阶段仅完成本人负责的代码、测试和素材准备。
 
 ## 成员 C 2411788-马传志
 
