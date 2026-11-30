@@ -978,59 +978,100 @@ report/
 
 ## 成员 C 2411788-马传志
 
-以下为仓库 lab5 分支 report/prompt.md 中的四段式整理记录，不是逐字历史对话。
+以下按模块整理 C 部分的任务要求、接口约定与验证关注点，不作为原始聊天的逐字记录。初始实现要求与后续联调结果分别记录。
 
-### 用户进程复制
+### 阶段 0：用户进程复制
 
-```text
 [PROMPT]
-以官方 2026 Lab5 为基线，实现 do_fork、copy_mm、copy_thread、dup_mmap 和 copy_range。
-迁移小组已完成的内存实现，不覆盖 A 的 Trap 文件或 B 的加载和退出函数。
+
+以官方 2026 Lab5 为基线，核对 do_fork、copy_mm、copy_thread、dup_mmap 和 copy_range 的调用关系。先区分内核线程、CLONE_VM 和独立地址空间三条路径，再实现进程复制；保留 A 的 Trap 文件和 B 的装载、退出函数。
+
 [RELY]
-proc_struct、mm_struct、vma_struct、trapframe；alloc_proc、setup_kstack、setup_pgdir、
-set_links、hash_proc、wakeup_proc、mm_create、mm_count、get_pte、page_insert、exit_mmap。
-注意 set_links 已增加进程计数，Lab5 Trap 字段为 tval，所有定义以真实源码为准。
+
+proc_struct、mm_struct、vma_struct、trapframe，以及 alloc_proc、setup_kstack、setup_pgdir、set_links、hash_proc、wakeup_proc、mm_create、mm_count、get_pte、page_insert、exit_mmap。字段和函数签名以当前工程为准，注意 set_links 已更新进程计数。
+
 [GUARANTEE]
-保持四个模块三官方函数原型。成功返回子PID，子现场a0为0；失败返回负错误码。
+
+保持官方接口，父进程成功时得到子 PID，子进程现场的 a0 为 0；失败返回负错误码，已分配资源正确释放。
+
 [SPECIFICATION]
-Pre：父线程和用户 mm 有效，分配器及内核映射可用。
-Post：子PCB、栈、现场、父子关系及PID登记正确；共享整个mm和独立mm路径明确。
-Cases：内核线程、CLONE_VM、普通Fork、各阶段内存不足、部分复制后失败。
-Requirements：在登记前完成可失败分配，按已获得资源逆序清理；PID与挂链在临界区完成。
-Validation：用实际生产函数验证返回值、页号、引用、计数、列表和失败资源恢复。
-```
 
-### COW 与内核写入
+Pre-Condition：父线程有效，分配器和内核映射可用；用户进程有合法 mm，内核线程允许 mm 为 NULL。
 
-```text
+Post-Condition：子 PCB、内核栈、trapframe、上下文、父子关系、PID 登记及地址空间关系一致。
+
+Cases：内核线程、共享整个 mm、独立复制 mm、各阶段分配失败和部分复制后失败。
+
+Requirements：
+
+- 区分共享 mm 的引用计数与物理页映射的引用计数，不重复增加进程总数。
+- 先完成可能失败的分配，再在临界区登记 PID 和链表；失败时按资源获取的逆序清理。
+- 检查子进程返回值、用户栈指针、内核线程栈及首次运行入口。
+- 用实际函数检查页号、引用、计数、父子链和失败后的资源恢复，不只看返回值。
+
+### 阶段 1：COW 与内核写用户内存
+
 [PROMPT]
-加入COW：普通Fork使用独立mm/页表共享物理页，写时再复制。保留普通立即复制配置。
+
+在普通 Fork 中使用独立 mm 和页表，共享物理数据页，在首次写入时复制。同时保留立即复制配置作对照。分别检查用户写缺页和内核 copy_to_user 写入，说明两条路径如何保证父子数据隔离。
+
 [RELY]
-PTE软件位、VM_WRITE、Page引用、页表权限、sfence.vma、copy_to_user和用户地址校验。
+
+PTE 软件保留位、VM_WRITE、Page 引用、页表权限、sfence.vma、copy_to_user 和用户地址校验。Trap 入口由 A 维护，进程退出及地址空间销毁由 B 维护。
+
 [GUARANTEE]
-提供cow_handle_store_fault(mm,fault_addr)，成功0，非法或OOM返回负值；给A说明成功后EPC保持不变。
+
+提供 cow_handle_store_fault(mm, fault_addr)，成功返回 0，非 COW 或内存不足返回负值。成功后由 Trap 返回原 EPC，重试写指令。
+
 [SPECIFICATION]
-Pre：只处理合法可写VMA上的用户COW映射，当前仅保证单hart非抢占内核。
-Post：写者获得独占可写映射，其他进程数据保持原值；真正只读区域仍不可写。
-Cases：父先写、子先写、单引用恢复、多次Fork、退出、部分复制失败、内存不足、内核copyout。
-Requirements：父子都撤销写权限并刷新TLB；更新映射和引用必须一致；禁止直接写共享物理页。
-失败后父项可合法保留单引用COW，不要求PTE位模式完全恢复，但要求数据及资源一致。
-Validation：对照立即复制与COW，记录物理页号、权限和引用；真实写错误必须重试原指令。
-```
 
-### 专项测试和 Dirty COW
+Pre-Condition：写入地址位于合法可写 VMA，页表项为用户可读的只读 COW 映射；当前实现面向单 hart、非抢占内核。
 
-```text
+Post-Condition：写者获得独占可写映射，其他进程数据不变；真正只读的区域仍拒绝写入。
+
+Cases：父先写、子先写、单引用恢复写权限、多次 Fork、共享页退出、部分复制失败、内存不足及内核 copyout。
+
+Requirements：
+
+- 共享可写页时，父子都清除 W、设置 COW，并维护物理页引用和 TLB。
+- 引用大于 1 时先分配并复制，再替换映射；只有一个引用时直接恢复写权限。
+- copy_to_user 不能绕过 COW 直接写共享物理页；跨页写入先检查整段目标。
+- 分配失败后可以保留合法的单引用 COW 状态，但数据、引用和资源必须一致。
+- 比较写前与写后的物理页号、权限、引用和数据；确认成功修复没有推进 EPC。
+
+### 阶段 2：专项测试与 Dirty COW 分析
+
 [PROMPT]
-用独立QEMU环境先验证C能完成的模块，不补写A/B实现。分析Dirty COW并做受控错误模拟。
+
+在队友模块尚未完成时，先独立验证 C 的内存与复制函数，并明确测试替代了哪些组件。分析 Dirty COW 的成因，再用受控错误检验本项目的隔离检查是否有效。
+
 [RELY]
-真实pmm/vmm/proc代码，测试专用分配器及静态环境，现有GCC/QEMU/GDB；NVD漏洞记录。
+
+当前 pmm/vmm/proc 代码，测试用分配器和运行环境，现有 GCC、QEMU、GDB，以及 Dirty COW 漏洞资料。
+
 [GUARANTEE]
-提供普通Fork、COW、GDB及变异测试脚本和原始结果；明确替代组件及未覆盖范围。
+
+提供立即复制、COW、GDB 和变异测试的脚本及实际输出；区分模块测试、完整内核测试与 Linux 漏洞复现。
+
 [SPECIFICATION]
-Pre：独立编译真实模块，测试接口与正式接口一致。
-Post：正常实现通过断言；临时副本绕过copyout的COW检查时被同一隔离断言检出。
-Cases：正常共享/分离、只读拒绝、引用归零释放、所有分配失败、store fault与EPC不变。
-Requirements：变异代码仅保留于忽略目录；不宣称原Linux竞态已经复现，不虚构官方成绩或截图。
-Validation：保留实际日志、GDB数值和COW状态图。完整13项及生产U/S切换待A/B合并后回归。
-```
+
+Pre-Condition：测试编译并调用真实模块，测试接口与正式接口一致。
+
+Post-Condition：正常实现通过隔离断言；在临时副本中移除 copyout 的 COW 保护后，同一断言能够发现父子数据相互影响。
+
+Cases：共享与分离、真正只读页、引用归零释放、分配失败、真实 store page fault 和 EPC 保持不变。
+
+Requirements：
+
+- 列明分配器、调度器和 Trap 入口等替代组件，说明模块测试不能覆盖哪些行为。
+- 变异只用于测试副本，不进入正式实现。
+- 当前 uCore 缺少 Linux 对应的文件映射、GUP 和 madvise 路径；受控模拟用于解释同类隔离错误，不等同于复现原 Linux 竞态。
+- A、B 完成后补做完整内核回归，不把阶段性测试通过当作整组完成。
+
+### 后续联调与验证记录
+
+联调时核对 cow_handle_store_fault 的参数、返回值和头文件声明，确认 A 的 Trap 成功路径不推进 EPC；与 B 核对退出、exec、wait 写回及共享页回收的引用关系。整合链接缺少 print_pgdir 时，补齐 Sv39 页表输出，区分不同层级的叶项与非叶项。
+
+完整内核就绪后，运行真实用户态父子进程 COW 测试：写前共享同一物理页，修复后子页独立且 EPC 不变，重试后父数据为 0x44、子数据为 0x55；退出后空闲页恢复。现场 GDB 终端截图和原始日志已保留。官方评分最终为 130/130。
+
+上述内容属于后续实际联调与验证结果，不是初始提示词中预先知道的结论；早期模块测试中的“等待队友整合后回归”已由后续完整测试补上。
