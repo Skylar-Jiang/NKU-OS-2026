@@ -1,0 +1,26 @@
+0x0000000000001000 in ?? ()
+Breakpoint 1 at 0xffffffffc02042cc: file kern/sync/sync.h, line 13.
+
+Breakpoint 1, rcu_synchronize (d=d@entry=0xffffffffc02c3b28 <domain>) at kern/sync/sync.h:13
+13	    if (read_csr(sstatus) & SSTATUS_SIE)
+RCU GP: existing readers before epoch flip
+$1 = {0, 1}
+$2 = 1
+Temporary breakpoint 2 at 0xffffffffc02041dc: file kern/sync/sync.h, line 13.
+
+Temporary breakpoint 2, rcu_read_unlock (d=d@entry=0xffffffffc02c3b28 <domain>, r=r@entry=0xffffffffc04cde98) at kern/sync/sync.h:13
+13	    if (read_csr(sstatus) & SSTATUS_SIE)
+RCU old reader about to exit
+$3 = 1
+0xffffffffc02046c0 in reader (gate=0xffffffffc02c3bf8 <old_release>) at kern/sync/rcu_test.c:16
+16	static int reader(void *gate){struct rcu_reader r;rcu_reader_init(&r);rcu_read_lock(&domain,&r);struct object*p=rcu_dereference(published);up(&entered);down(gate);if(p->check!=~p->value)errors++;rcu_read_unlock(&domain,&r);return 0;}
+RCU after old reader exit; newer reader still active
+$4 = {1, 0}
+Breakpoint 3 at 0xffffffffc02046cc: file kern/sync/rcu_test.c, line 14.
+
+Breakpoint 3, release_object (h=0xffffffffc04c82f8) at kern/sync/rcu_test.c:14
+14	static void release_object(struct rcu_head *h){struct object*p=to_struct(h,struct object,head);freed++;kfree(p);}
+RCU reclamation callback with only new-generation reader active
+$5 = {1, 0}
+$6 = 0
+[Inferior 1 (process 1) detached]
