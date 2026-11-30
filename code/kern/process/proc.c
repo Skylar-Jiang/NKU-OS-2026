@@ -319,7 +319,7 @@ put_pgdir(struct mm_struct *mm)
     free_page(kva2page(mm->pgdir));
 }
 
-//lab5 function3 YOUR CODE update copy_mm
+//lab5 function3 2411788 update copy_mm
 static int copy_mm(uint32_t clone_flags, struct proc_struct *proc)
 {
     struct mm_struct *old = current->mm;
@@ -662,7 +662,7 @@ int do_execve(const char *name, size_t len, unsigned char *binary, size_t size)
 }
 
 
-//lab5 function3 YOUR CODE
+//lab5 function3 2411788
 /* Integrated member C process-duplication implementation from 2499528. */
 int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf)
 {
