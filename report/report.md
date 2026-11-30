@@ -22,7 +22,7 @@ Lab5：用户进程管理
 
 表2 小组分工
 
-各成员撰写所负责模块、练习和 Challenge 的实现过程、提示词迭代及测试结果。实验目的、整体逻辑、测试截图和总结由三人共同整理。各成员的原始提示词按任务顺序收录在 [提示词记录](prompt.md) 中。
+各成员撰写所负责模块、练习和 Challenge 的实现过程、提示词迭代及测试结果。实验目的、整体逻辑、测试截图和总结由三人共同整理。各成员的提示词记录按任务顺序收录在 [提示词记录](prompt.md) 中。
 
 ---
 
@@ -345,9 +345,9 @@ sys_*：按 do_* 的实际声明传递参数，不在封装层访问未经检查
 
 经过 3 次迭代，该模块最终：
 
-- ✅ 编译通过
-- ✅ 所有相关测试通过
-- ✅ 功能符合预期
+- 编译通过
+- 已通过下文列出的专项检查与整合回归
+- 结果与本模块的接口及验证要求一致
 
 **关键改进点总结：**
 
@@ -723,7 +723,7 @@ assertion failed: nr_free_pages_store == nr_free_pages()
 
 经过 3 次迭代，该模块最终：
 
-- ✅ 编译通过
+- 编译通过
 - ✅ `make grade` 中依赖本模块的 13 个程序全部通过，专项测试通过
 - ✅ GDB 观察到 `sret` 后从 ELF 入口开始执行用户程序
 
@@ -787,25 +787,34 @@ proc->context.sp = (uintptr_t)proc->tf;
 
 #### 4.4.4 最终提示词
 
-以下为 prompt.md 成员 C 部分“用户进程复制”一条的原文：
+以下为 C 部分整理后的任务规格，与 prompt.md 对应阶段保持一致。
 
-````markdown
 [PROMPT]
-以官方 2026 Lab5 为基线，实现 do_fork、copy_mm、copy_thread、dup_mmap 和 copy_range。
-迁移小组已完成的内存实现，不覆盖 A 的 Trap 文件或 B 的加载和退出函数。
+
+以官方 2026 Lab5 为基线，核对 do_fork、copy_mm、copy_thread、dup_mmap 和 copy_range 的调用关系。先区分内核线程、CLONE_VM 和独立地址空间三条路径，再实现进程复制；保留 A 的 Trap 文件和 B 的装载、退出函数。
+
 [RELY]
-proc_struct、mm_struct、vma_struct、trapframe；alloc_proc、setup_kstack、setup_pgdir、
-set_links、hash_proc、wakeup_proc、mm_create、mm_count、get_pte、page_insert、exit_mmap。
-注意 set_links 已增加进程计数，Lab5 Trap 字段为 tval，所有定义以真实源码为准。
+
+proc_struct、mm_struct、vma_struct、trapframe，以及 alloc_proc、setup_kstack、setup_pgdir、set_links、hash_proc、wakeup_proc、mm_create、mm_count、get_pte、page_insert、exit_mmap。字段和函数签名以当前工程为准，注意 set_links 已更新进程计数。
+
 [GUARANTEE]
-保持四个模块三官方函数原型。成功返回子PID，子现场a0为0；失败返回负错误码。
+
+保持官方接口，父进程成功时得到子 PID，子进程现场的 a0 为 0；失败返回负错误码，已分配资源正确释放。
+
 [SPECIFICATION]
-Pre：父线程和用户 mm 有效，分配器及内核映射可用。
-Post：子PCB、栈、现场、父子关系及PID登记正确；共享整个mm和独立mm路径明确。
-Cases：内核线程、CLONE_VM、普通Fork、各阶段内存不足、部分复制后失败。
-Requirements：在登记前完成可失败分配，按已获得资源逆序清理；PID与挂链在临界区完成。
-Validation：用实际生产函数验证返回值、页号、引用、计数、列表和失败资源恢复。
-````
+
+Pre-Condition：父线程有效，分配器和内核映射可用；用户进程有合法 mm，内核线程允许 mm 为 NULL。
+
+Post-Condition：子 PCB、内核栈、trapframe、上下文、父子关系、PID 登记及地址空间关系一致。
+
+Cases：内核线程、共享整个 mm、独立复制 mm、各阶段分配失败和部分复制后失败。
+
+Requirements：
+
+- 区分共享 mm 的引用计数与物理页映射的引用计数，不重复增加进程总数。
+- 先完成可能失败的分配，再在临界区登记 PID 和链表；失败时按资源获取的逆序清理。
+- 检查子进程返回值、用户栈指针、内核线程栈及首次运行入口。
+- 用实际函数检查页号、引用、计数、父子链和失败后的资源恢复，不只看返回值。
 
 #### 4.4.5 实现迭代过程
 
@@ -858,9 +867,9 @@ Validation：用实际生产函数验证返回值、页号、引用、计数、�
 
 经过 3 次迭代，该模块最终：
 
-- ✅ 编译通过
-- ✅ 所有相关测试通过
-- ✅ 功能符合预期
+- 编译通过
+- 已通过下文列出的专项检查与整合回归
+- 结果与本模块的接口及验证要求一致
 
 **关键改进点总结：**
 
@@ -1074,7 +1083,7 @@ Requirements：不释放目标进程的内核栈和 PCB。
 
 经过 2 次迭代，该模块最终：
 
-- ✅ 编译通过
+- 编译通过
 - ✅ yield、badarg、exit、spin、forktest，以及评分以外的 forktree、waitkill 均运行通过
 - ✅ 专项测试中退出、等待、终止的全部检查通过，回收后空闲页数与创建前相同
 
@@ -1348,27 +1357,35 @@ Dirty COW（CVE-2016-5195）是 Linux mm/gup.c 中与写时复制处理有关的
 
 #### 4.7.9 最终提示词
 
-以下为 prompt.md 中成员 C“COW 与内核写入”一条及成员 A 第 4 条的摘要。
+以下为 C 部分整理后的任务规格，与 prompt.md 对应阶段保持一致。
 
-````markdown
 [PROMPT]
-加入COW：普通Fork使用独立mm/页表共享物理页，写时再复制。保留普通立即复制配置。
-Trap 层接入成员 C 的 COW 接口，根据返回结果分别处理合法 COW 写入、非法访存及内存分配失败。
+
+在普通 Fork 中使用独立 mm 和页表，共享物理数据页，在首次写入时复制。同时保留立即复制配置作对照。分别检查用户写缺页和内核 copy_to_user 写入，说明两条路径如何保证父子数据隔离。
+
 [RELY]
-PTE软件位、VM_WRITE、Page引用、页表权限、sfence.vma、copy_to_user和用户地址校验。
-int cow_handle_store_fault(struct mm_struct *mm, uintptr_t fault_addr);
-返回 0 表示修复成功，-E_INVAL 表示不属于可处理的 COW 写异常，-E_NO_MEM 表示分配失败。
+
+PTE 软件保留位、VM_WRITE、Page 引用、页表权限、sfence.vma、copy_to_user 和用户地址校验。Trap 入口由 A 维护，进程退出及地址空间销毁由 B 维护。
+
 [GUARANTEE]
-提供cow_handle_store_fault(mm,fault_addr)，成功0，非法或OOM返回负值；成功后EPC保持不变。
-exception_handler 的 Store Page Fault 分支完成接口调用、返回值判断及后续处理。
+
+提供 cow_handle_store_fault(mm, fault_addr)，成功返回 0，非 COW 或内存不足返回负值。成功后由 Trap 返回原 EPC，重试写指令。
+
 [SPECIFICATION]
-Pre：只处理合法可写VMA上的用户COW映射，当前仅保证单hart非抢占内核。
-Post：写者获得独占可写映射，其他进程数据保持原值；真正只读区域仍不可写。
-Cases：父先写、子先写、单引用恢复、多次Fork、退出、部分复制失败、内存不足、内核copyout。
-Requirements：父子都撤销写权限并刷新TLB；更新映射和引用必须一致；禁止直接写共享物理页。
-不得仅根据 Store Page Fault 判断页面属于 COW；COW 处理成功后不得修改 epc；
-Trap 层不重复修改页表权限、物理页引用计数或执行 TLB 刷新。
-````
+
+Pre-Condition：写入地址位于合法可写 VMA，页表项为用户可读的只读 COW 映射；当前实现面向单 hart、非抢占内核。
+
+Post-Condition：写者获得独占可写映射，其他进程数据不变；真正只读的区域仍拒绝写入。
+
+Cases：父先写、子先写、单引用恢复写权限、多次 Fork、共享页退出、部分复制失败、内存不足及内核 copyout。
+
+Requirements：
+
+- 共享可写页时，父子都清除 W、设置 COW，并维护物理页引用和 TLB。
+- 引用大于 1 时先分配并复制，再替换映射；只有一个引用时直接恢复写权限。
+- copy_to_user 不能绕过 COW 直接写共享物理页；跨页写入先检查整段目标。
+- 分配失败后可以保留合法的单引用 COW 状态，但数据、引用和资源必须一致。
+- 比较写前与写后的物理页号、权限、引用和数据；确认成功修复没有推进 EPC。
 
 #### 4.7.10 实现迭代过程
 
@@ -1416,9 +1433,9 @@ Trap 层不重复修改页表权限、物理页引用计数或执行 TLB 刷新�
 
 经过 3 次迭代，COW 最终：
 
-- ✅ 编译通过
+- 编译通过
 - ✅ 隔离测试 57 项、整合版 cowproof 及 make grade 均通过
-- ✅ 功能符合预期
+- 结果与本模块的接口及验证要求一致
 
 **关键改进点总结：**
 
