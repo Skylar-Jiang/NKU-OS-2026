@@ -1,0 +1,21 @@
+PASS PCB initializes filesp and state
+PASS scheduler fields initialized
+PASS CLONE_FS shares table and increments reference
+PASS child registered once with parent
+PASS kernel child return and stack
+PASS child cleanup preserves parent file table
+PASS ordinary fork obtains separate file table
+PASS PCB OOM
+PASS stack OOM rollback
+PASS file-table OOM rollback
+PASS dup_files failure rollback
+PASS mm failure releases child files
+PASS page-table allocation failure rollback
+PASS partial mm failure rollback
+PASS CLONE_VM and CLONE_FS independently share resources
+PASS independent mm preserves user entry and stack
+PASS switch installs page table flushes TLB and restores IRQ state
+PASS same-process switch is skipped
+PASS already disabled interrupts remain disabled
+PASS process limit checked before allocation
+SUMMARY checks=20 failed=0 live_allocations=0
