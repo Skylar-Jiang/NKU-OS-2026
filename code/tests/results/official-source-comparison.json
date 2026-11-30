@@ -133,8 +133,8 @@
     },
     "kern/mm/kmalloc.c": {
       "official_sha256": "bbed6804045cd1ce4bb18c1ba6de6aaa8cc94f2f02e594529e6d27b0eb107f5c",
-      "local_sha256": "bbed6804045cd1ce4bb18c1ba6de6aaa8cc94f2f02e594529e6d27b0eb107f5c",
-      "same_ignoring_crlf": true
+      "local_sha256": "0fa366366f775ae553b04f73a81d9bcd6709e03224d767d25abf1762511b40d8",
+      "same_ignoring_crlf": false
     },
     "kern/mm/kmalloc.h": {
       "official_sha256": "a7686714c244ff5900783fac12f858684274af74962148fe5d49f32e9225dd02",
@@ -263,7 +263,7 @@
     },
     "kern/schedule/sched.c": {
       "official_sha256": "db3b17f98f7129ff3cda458f7a6157169fdae0bd2886d9b3b0a1b70d1e741ac4",
-      "local_sha256": "fa6c1ba06d5e2a4e8e328f37373a5f36287514bde4c9c4515d84fbf908dbf7d5",
+      "local_sha256": "d8e05a155c21bd4ef0a3b391d151a57bdec6a9697491529f78a76a4ed5b7b265",
       "same_ignoring_crlf": false
     },
     "kern/schedule/sched.h": {
@@ -566,5 +566,6 @@
       "local_sha256": "29b9dd6349845b9e50280b3932f6c4f30cd266c37fdc0a5d3016cfe40f026bde",
       "same_ignoring_crlf": true
     }
-  }
+  },
+  "checked_date": "2026-11-30"
 }

@@ -15,16 +15,6 @@
 + cc kern/trap/trapentry.S
 + cc kern/mm/default_pmm.c
 + cc kern/mm/kmalloc.c
-kern/mm/kmalloc.c: In function '__slob_free_pages':
-kern/mm/kmalloc.c:92:22: warning: passing argument 1 of 'kva2page' makes pointer from integer without a cast [-Wint-conversion]
-   92 |  free_pages(kva2page(kva), 1 << order);
-      |                      ^~~
-      |                      |
-      |                      long unsigned int
-In file included from kern/mm/kmalloc.c:7:
-kern/mm/pmm.h:117:16: note: expected 'void *' but argument is of type 'long unsigned int'
-  117 | kva2page(void *kva)
-      |          ~~~~~~^~~
 + cc kern/mm/pmm.c
 + cc kern/mm/vmm.c
 + cc kern/process/entry.S

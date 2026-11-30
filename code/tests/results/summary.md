@@ -7,26 +7,26 @@ Decision cost includes lightweight observer bookkeeping; excludes switch.S, satp
 
 |Policy|Scenario|Wait ms|Response ms|Turnaround ms|Weighted Jain|Decision us|
 |---|---|---:|---:|---:|---:|---:|
-|rr|cpu_equal|459.682|71.546|614.560|1.000|14.140|
-|rr|different_lengths|177.671|71.545|284.479|0.915|13.489|
-|rr|weighted|1827.127|71.546|2443.386|0.654|15.291|
-|rr|mixed_yield|429.544|53.909|622.929|0.901|14.876|
-|stride|cpu_equal|459.972|71.547|614.591|1.000|14.843|
-|stride|different_lengths|178.066|71.546|284.504|0.915|14.005|
-|stride|weighted|1309.143|71.546|1924.891|0.991|15.917|
-|stride|mixed_yield|430.082|53.910|622.971|0.901|15.557|
-|fifo|cpu_equal|234.436|234.436|389.239|0.250|11.375|
-|fifo|different_lengths|234.436|234.436|341.196|0.250|11.387|
-|fifo|weighted|926.271|926.271|1542.303|0.250|11.375|
-|fifo|mixed_yield|581.064|89.253|774.397|0.736|14.367|
-|sjf|cpu_equal|234.437|234.437|389.241|0.250|11.475|
-|sjf|different_lengths|234.437|234.437|341.198|0.250|11.475|
-|sjf|weighted|926.276|926.276|1542.311|0.250|11.500|
-|sjf|mixed_yield|312.026|118.520|505.101|0.500|14.338|
-|cfs|cpu_equal|454.548|26.528|609.006|0.998|15.025|
-|cfs|different_lengths|145.689|26.527|252.018|0.967|13.730|
-|cfs|weighted|1250.197|44.035|1866.110|0.999|15.668|
-|cfs|mixed_yield|339.256|23.898|532.175|0.995|15.102|
+|rr|cpu_equal|460.201|71.550|614.560|1.000|10.230|
+|rr|different_lengths|178.172|71.549|284.478|0.915|9.567|
+|rr|weighted|1827.688|71.550|2443.385|0.654|11.389|
+|rr|mixed_yield|430.074|53.913|622.929|0.901|10.968|
+|stride|cpu_equal|460.232|71.551|614.591|1.000|10.952|
+|stride|different_lengths|178.196|71.549|284.502|0.915|10.132|
+|stride|weighted|1309.195|71.550|1924.891|0.991|12.036|
+|stride|mixed_yield|430.115|53.914|622.972|0.901|11.690|
+|fifo|cpu_equal|234.918|234.918|389.239|0.250|7.537|
+|fifo|different_lengths|234.917|234.917|341.196|0.250|7.537|
+|fifo|weighted|926.757|926.757|1542.303|0.250|7.537|
+|fifo|mixed_yield|581.584|89.257|774.398|0.736|10.475|
+|sjf|cpu_equal|234.920|234.920|389.242|0.250|7.575|
+|sjf|different_lengths|234.918|234.918|341.198|0.250|7.600|
+|sjf|weighted|926.762|926.762|1542.311|0.250|7.575|
+|sjf|mixed_yield|312.285|118.764|505.098|0.500|10.469|
+|cfs|cpu_equal|454.579|26.532|609.006|0.998|11.095|
+|cfs|different_lengths|145.702|26.531|252.018|0.967|9.800|
+|cfs|weighted|1250.274|44.039|1866.107|0.999|11.758|
+|cfs|mixed_yield|339.292|23.902|532.175|0.995|11.175|
 
 CSV files contain per-process observations and sample standard deviations; no missing run is imputed.
 priority.csv uses normal QEMU time (no -icount); the official program checks time only once per 4000 loop batches, so finite-run ratios have sampling/startup bias.

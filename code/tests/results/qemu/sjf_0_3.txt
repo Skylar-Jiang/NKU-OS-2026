@@ -23,7 +23,7 @@ PMP1: 0x0000000000000000-0xffffffffffffffff (A,R,W,X)
 
 Special kernel symbols:
   entry  0xc020004a (virtual)
-  etext  0xc02060f8 (virtual)
+  etext  0xc02060f6 (virtual)
   edata  0xc02cdbd0 (virtual)
   end    0xc03520e8 (virtual)
 Kernel executable memory footprint: 1353KB
@@ -52,25 +52,25 @@ BENCH_BEGIN case=0
 set priority to 1
 BJOB case=0 idx=0 pid=3 weight=1 units=8
 BJOB_DONE idx=0 pid=3
-KSHARE pid=3 weight=1 run=1543324 ticks=16
+KSHARE pid=3 weight=1 run=1543286 ticks=16
 KSHARE pid=4 weight=1 run=0 ticks=0
 KSHARE pid=5 weight=1 run=0 ticks=0
 KSHARE pid=6 weight=1 run=0 ticks=0
-KSTAT pid=3 parent=2 arrival=303124 first=349817 end=1893141 run=1543324 wait=46693 dispatches=1 ticks=16 decisions=4 decision_time=440 switches=4
+KSTAT pid=3 parent=2 arrival=303125 first=349857 end=1893143 run=1543286 wait=46732 dispatches=1 ticks=16 decisions=4 decision_time=285 switches=4
 set priority to 1
 BJOB case=0 idx=1 pid=4 weight=1 units=8
 BJOB_DONE idx=1 pid=4
-KSTAT pid=4 parent=2 arrival=318637 first=1893185 end=3445924 run=1552739 wait=1574548 dispatches=1 ticks=15 decisions=5 decision_time=560 switches=5
+KSTAT pid=4 parent=2 arrival=318638 first=1902767 end=3445926 run=1543159 wait=1584129 dispatches=1 ticks=15 decisions=5 decision_time=366 switches=5
 set priority to 1
 BJOB case=0 idx=2 pid=5 weight=1 units=8
 BJOB_DONE idx=2 pid=5
-KSTAT pid=5 parent=2 arrival=334150 first=3445967 end=4994059 run=1548092 wait=3111817 dispatches=1 ticks=16 decisions=6 decision_time=680 switches=6
+KSTAT pid=5 parent=2 arrival=334151 first=3450806 end=4994062 run=1543256 wait=3116655 dispatches=1 ticks=16 decisions=6 decision_time=446 switches=6
 set priority to 1
 BJOB case=0 idx=3 pid=6 weight=1 units=8
 BJOB_DONE idx=3 pid=6
-KSTAT pid=6 parent=2 arrival=349663 first=4994102 end=6542109 run=1548007 wait=4644439 dispatches=1 ticks=15 decisions=7 decision_time=799 switches=7
+KSTAT pid=6 parent=2 arrival=349664 first=4998942 end=6542112 run=1543170 wait=4649278 dispatches=1 ticks=15 decisions=7 decision_time=526 switches=7
 schedbench pass. case=0
-KSTAT pid=2 parent=1 arrival=273137 first=273266 end=6550441 run=84796 wait=4649219 dispatches=2 ticks=0 decisions=8 decision_time=918 switches=8
+KSTAT pid=2 parent=1 arrival=273137 first=273305 end=6550444 run=79921 wait=4654097 dispatches=2 ticks=0 decisions=8 decision_time=606 switches=8
 all user-mode processes have quit.
 init check memory pass.
 kernel panic at kern/process/proc.c:736:
