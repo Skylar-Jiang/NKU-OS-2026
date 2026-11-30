@@ -104,13 +104,14 @@ void schedule(void)
     if (next != NULL) sched_class_dequeue(next);
     else next = idleproc;
     next->runs++;
-    bench_enter(next);
 #if LAB6_BENCH
     bench_decisions++;
     bench_switches += next != prev;
     bench_decision_time += bench_now()-decision_start;
 #endif
     bench_dump(prev);
+    /* Start the next CPU interval only after diagnostic output is finished. */
+    bench_enter(next);
     if (next != prev) proc_run(next);
     local_intr_restore(intr_flag);
 }

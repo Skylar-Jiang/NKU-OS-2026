@@ -55,18 +55,18 @@ set priority to 2
 set priority to 3
 set priority to 4
 set priority to 5
-child pid 4, acc 680000, tchild pid 6, acc 1208000, time 2030
-child pid 7, acc 1536000, time 2050
-child pid 5, acc 936000, time 2060
-child pid 3, acc 336000, time 2070
-main: pid 3, acc 336000, time 2090
-ime 2010
-main: pid 4, acc 680000, time 2110
-main: pid 5, acc 936000, time 2130
-main: pid 6, acc 1208000, time 2130
-main: pid 7, acc 1536000, time 2140
+child pid 6, acc 1228000, time 2010
+child pid 7, acc 1580000, time 2010
+child pid 5, acc 936000, time 2020
+child pid 3, acc 352000, time 2020
+main: pid 3, acc 352000, time 2020
+child pid 4, acc 740000, time 2020
+main: pid 4, acc 740000, time 2030
+main: pid 5, acc 936000, time 2050
+main: pid 6, acc 1228000, time 2050
+main: pid 7, acc 1580000, time 2060
 main: wait pids over
-sched result: 1 2 3 4 5
+sched result: 1 2 3 3 4
 all user-mode processes have quit.
 init check memory pass.
 kernel panic at kern/process/proc.c:736:
