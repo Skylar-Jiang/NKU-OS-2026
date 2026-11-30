@@ -10,6 +10,7 @@ PASS stack OOM rollback
 PASS file-table OOM rollback
 PASS dup_files failure rollback
 PASS mm failure releases child files
+PASS page-table allocation failure rollback
 PASS partial mm failure rollback
 PASS CLONE_VM and CLONE_FS independently share resources
 PASS independent mm preserves user entry and stack
@@ -17,4 +18,4 @@ PASS switch installs page table flushes TLB and restores IRQ state
 PASS same-process switch is skipped
 PASS already disabled interrupts remain disabled
 PASS process limit checked before allocation
-SUMMARY checks=19 failed=0 live_allocations=0
+SUMMARY checks=20 failed=0 live_allocations=0

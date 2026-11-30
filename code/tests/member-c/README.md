@@ -6,7 +6,7 @@ compile.sh builds the actual RISC-V proc.o. run_host.sh extracts exact productio
 function bodies, records SHA256, and checks lifecycle control flow under ASan/UBSan.
 It uses official PCB/files_struct layouts and substitutes host allocation, mm,
 file duplication, IRQ, satp and switch adapters. It does not test disk I/O, real
-descriptor operations or RISC-V context switching. 19 checks pass with zero
+descriptor operations or RISC-V context switching. 20 checks pass with zero
 tracked allocations remaining. build/ is generated and ignored.
 
 Shared previous-lab migration and A/B functions are not yet present in the public

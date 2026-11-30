@@ -16,11 +16,11 @@
 
 ## 验证及范围
 
-1. `bash tests/member-c/compile.sh`：实际 `kern/process/proc.c` 交叉编译通过，日志 `tests/member-c/results/compile.txt`。
-2. `bash tests/member-c/run_host.sh`：从生产文件提取真实函数体，使用官方 PCB 和文件表结构，配合宿主机分配器、文件表/mm/中断/页表适配器执行控制流测试。19 项通过，ASan/UBSan 未报告问题，最终受跟踪分配为 0。提取函数 SHA256 保存在 extracted-functions.json。
+1. `bash tests/member-c/compile.sh`：实际 `kern/process/proc.c` 强制重新交叉编译通过，Pipe 设计头文件语法检查通过，日志 `tests/member-c/results/compile.txt`。
+2. `bash tests/member-c/run_host.sh`：从生产文件提取真实函数体，使用官方 PCB 和文件表结构，配合宿主机分配器、文件表/mm/中断/页表适配器执行控制流测试。20 项通过，ASan/UBSan 未报告问题，最终受跟踪分配为 0。提取函数 SHA256 保存在 extracted-functions.json。
 3. 覆盖 PCB 初始化、CLONE_FS 共享、独立文件表、父子登记、子进程返回值、PCB/栈/文件表/地址空间失败回滚、CLONE_VM、用户栈保留、同进程跳过切换及中断状态恢复。
 
-宿主机适配器没有真实执行 RISC-V switch_to，也没有完整模拟 VFS、磁盘或用户 fd 读写。不能以这 19 项代替 QEMU 系统验收。官方 starter 中尚有前序迁移空缺以及 A、B 的未实现功能，故本分支没有宣称 `make grade`、Shell、hello、forktest 已通过。公共迁移合入后，需再做真实用户态 fork、文件描述符继承、文件表共享/独立复制、退出回收及 GDB 检查。
+宿主机适配器没有真实执行 RISC-V switch_to，也没有完整模拟 VFS、磁盘或用户 fd 读写。不能以这 20 项代替 QEMU 系统验收。官方 starter 中尚有前序迁移空缺以及 A、B 的未实现功能，故本分支没有宣称 `make grade`、Shell、hello、forktest 已通过。公共迁移合入后，需再做真实用户态 fork、文件描述符继承、文件表共享/独立复制、退出回收及 GDB 检查。
 
 测试夹具首次编译时，提取出的 set_links 定义排在 do_fork 后且缺少前置声明；调整提取顺序后编译通过。这是测试工具的声明顺序问题，不记成内核 bug。未编造其他调试经历。
 

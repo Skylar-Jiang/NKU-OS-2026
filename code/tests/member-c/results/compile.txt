@@ -1,1 +1,4 @@
+make: Warning: File 'obj/user/libs/initcode.d' has modification time 0.02 s in the future
 + cc kern/process/proc.c
+make: warning:  Clock skew detected.  Your build may be incomplete.
+PASS proc.o and Pipe design header compilation

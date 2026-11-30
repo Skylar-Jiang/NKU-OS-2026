@@ -8,7 +8,7 @@ void *test_alloc(unsigned long);void test_free(void *);void check(int,const char
 struct mm_struct {void *pgdir;int refs;};
 struct proc_struct *current,*idleproc,*initproc;
 list_entry_t proc_list;
-static int nr_process,pcb_fail,stack_fail,files_fail,dup_fail,mm_fail,map_fail,switched,flushed,irqs=1;
+static int nr_process,pcb_fail,stack_fail,files_fail,dup_fail,mm_fail,pgdir_fail,map_fail,switched,flushed,irqs=1;
 static uintptr_t boot_pgdir_pa=0x80001000,loaded_pgdir;
 static struct proc_struct *last;
 #define SSTATUS_SPP 0x100
@@ -26,7 +26,7 @@ struct files_struct *files_create(void){if(files_fail)return NULL;struct files_s
 void files_destroy(struct files_struct*f){assert(f->files_count==0);test_free(f);}
 int dup_files(struct files_struct*a,struct files_struct*b){a->pwd=b->pwd;return dup_fail?-E_NO_MEM:0;}
 static struct mm_struct *mm_create(void){if(mm_fail)return NULL;struct mm_struct*m=test_alloc(sizeof(*m));m->refs=0;m->pgdir=NULL;return m;}
-static int setup_pgdir(struct mm_struct*m){m->pgdir=test_alloc(4096);return 0;}
+static int setup_pgdir(struct mm_struct*m){if(pgdir_fail)return -E_NO_MEM;m->pgdir=test_alloc(4096);return 0;}
 static void put_pgdir(struct mm_struct*m){test_free(m->pgdir);}
 static void mm_destroy(struct mm_struct*m){test_free(m);}
 static void exit_mmap(struct mm_struct*m){(void)m;}
@@ -56,6 +56,7 @@ int main(void){
  dup_fail=1;check(do_fork(0,0,&tf)==-E_NO_MEM,"dup_files failure rollback");dup_fail=0;
  parent.mm=mm_create();setup_pgdir(parent.mm);parent.mm->refs=1;
  mm_fail=1;check(do_fork(0,0,&tf)==-E_NO_MEM&&files_count(parent.filesp)==1,"mm failure releases child files");mm_fail=0;
+ pgdir_fail=1;check(do_fork(0,0,&tf)==-E_NO_MEM&&files_count(parent.filesp)==1,"page-table allocation failure rollback");pgdir_fail=0;
  map_fail=1;check(do_fork(0,0,&tf)==-E_NO_MEM&&parent.mm->refs==1,"partial mm failure rollback");map_fail=0;
  pid=do_fork(CLONE_VM|CLONE_FS,0,&tf);p=last;check(pid>0&&p->mm==parent.mm&&parent.mm->refs==2,"CLONE_VM and CLONE_FS independently share resources");clean_child(p);
  tf.status=0;tf.gpr.sp=0x7fff0000;tf.epc=0x800020;
