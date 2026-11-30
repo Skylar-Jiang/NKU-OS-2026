@@ -91,7 +91,25 @@ void switch_to(struct context *from, struct context *to);
 
 // LAB6:填写你在lab6中实现的代码
 
-//lab8 function1-1 YOUR CODE update alloc_proc
+//lab8 function1-1 2411788 update alloc_proc
+static struct proc_struct *
+alloc_proc(void) {
+    struct proc_struct *proc = kmalloc(sizeof(*proc));
+    if (proc == NULL) {
+        return NULL;
+    }
+    memset(proc, 0, sizeof(*proc));
+    proc->state = PROC_UNINIT;
+    proc->pid = -1;
+    proc->pgdir = boot_pgdir_pa;
+    proc->filesp = NULL;  // copy_files() attaches the owned/shared table later.
+    list_init(&proc->list_link);
+    list_init(&proc->hash_link);
+    list_init(&proc->run_link);
+    skew_heap_init(&proc->lab6_run_pool);
+    proc->lab6_priority = 1;
+    return proc;
+}
 
 
 // set_proc_name - set the name of proc
@@ -188,7 +206,20 @@ get_pid(void)
     return last_pid;
 }
 
-//lab8 function1-2 YOUR CODE update proc_run
+//lab8 function1-2 2411788 update proc_run
+void
+proc_run(struct proc_struct *proc) {
+    if (proc != current) {
+        bool intr_flag;
+        local_intr_save(intr_flag);
+        struct proc_struct *prev = current;
+        current = proc;
+        lsatp(proc->pgdir);
+        flush_tlb();
+        switch_to(&prev->context, &proc->context);
+        local_intr_restore(intr_flag);
+    }
+}
 
 
 // forkret -- the first kernel entry point of a new thread/process
@@ -327,7 +358,100 @@ put_files(struct proc_struct *proc)
     }
 }
 
-//lab8 function1-3 YOUR CODE update do_fork
+/* Fork-private helpers migrated from our earlier implementation and
+ * adapted to the official Lab8 semaphore-based mm interface. */
+static int
+copy_mm(uint32_t clone_flags, struct proc_struct *proc) {
+    struct mm_struct *oldmm = current->mm, *mm;
+    if (oldmm == NULL) {
+        return 0;  // Kernel threads keep the boot address space.
+    }
+    if (clone_flags & CLONE_VM) {
+        mm = oldmm;
+    } else {
+        mm = mm_create();
+        if (mm == NULL) {
+            return -E_NO_MEM;
+        }
+        int ret = setup_pgdir(mm);
+        if (ret != 0) {
+            mm_destroy(mm);
+            return ret;
+        }
+        lock_mm(oldmm);
+        ret = dup_mmap(mm, oldmm);
+        unlock_mm(oldmm);
+        if (ret != 0) {
+            exit_mmap(mm);
+            put_pgdir(mm);
+            mm_destroy(mm);
+            return ret;
+        }
+    }
+    mm_count_inc(mm);
+    proc->mm = mm;
+    proc->pgdir = PADDR(mm->pgdir);
+    return 0;
+}
+
+static void
+copy_thread(struct proc_struct *proc, uintptr_t stack, struct trapframe *tf) {
+    proc->tf = (struct trapframe *)(proc->kstack + KSTACKSIZE - sizeof(*tf));
+    *proc->tf = *tf;
+    proc->tf->gpr.a0 = 0;
+    if (stack != 0) {
+        proc->tf->gpr.sp = stack;
+    } else if (tf->status & SSTATUS_SPP) {
+        proc->tf->gpr.sp = (uintptr_t)proc->tf;
+    }
+    proc->context.ra = (uintptr_t)forkret;
+    proc->context.sp = (uintptr_t)proc->tf;
+}
+
+//lab8 function1-3 2411788 update do_fork
+int
+do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf) {
+    if (nr_process >= MAX_PROCESS) {
+        return -E_NO_FREE_PROC;
+    }
+    struct proc_struct *proc = alloc_proc();
+    if (proc == NULL) {
+        return -E_NO_MEM;
+    }
+    proc->parent = current;
+    int ret = setup_kstack(proc);
+    if (ret != 0) {
+        goto bad_fork_cleanup_proc;
+    }
+    ret = copy_files(clone_flags, proc);
+    if (ret != 0) {
+        goto bad_fork_cleanup_kstack;
+    }
+    ret = copy_mm(clone_flags, proc);
+    if (ret != 0) {
+        goto bad_fork_cleanup_files;
+    }
+    copy_thread(proc, stack, tf);
+
+    // Publish only a completely initialized child; PID and links are atomic.
+    bool intr_flag;
+    local_intr_save(intr_flag);
+    proc->pid = get_pid();
+    hash_proc(proc);
+    set_links(proc);
+    wakeup_proc(proc);
+    local_intr_restore(intr_flag);
+    return proc->pid;
+
+bad_fork_cleanup_files:
+    put_files(proc);
+    proc->filesp = NULL;
+bad_fork_cleanup_kstack:
+    put_kstack(proc);
+bad_fork_cleanup_proc:
+    kfree(proc);
+    return ret;
+}
 
 // load_icode_read is used by load_icode in LAB8
 static int
