@@ -1,0 +1,17 @@
+PASS empty grace period
+PASS empty callback queue
+PASS nested token counts one reader
+PASS reject grace period inside own read section
+PASS retire object
+PASS reject duplicate callback
+PASS invalid barrier leaves object pending
+PASS inner unlock preserves protection
+PASS callback after outer unlock
+PASS publish does not reclaim active old reader
+PASS grace period actually waits for old reader
+PASS old object reclaimed while new generation reader remains
+PASS both generations see complete immutable versions
+PASS two writers / 1000 updates reclaim every version exactly once
+PASS concurrent readers never see torn or freed objects
+PASS all reader and callback state drained
+SUMMARY checks=16 failed=0

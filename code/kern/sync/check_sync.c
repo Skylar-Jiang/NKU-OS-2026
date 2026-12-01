@@ -137,6 +137,45 @@ int state_condvar[N];                            // the philosopher's state: EAT
 monitor_t mt, *mtp=&mt;                          // monitor
 
 //lab7 function2 YOUR CODE
+static void
+phi_test_condvar(int32_t i) {
+    if (state_condvar[i] == HUNGRY && state_condvar[LEFT] != EATING
+            && state_condvar[RIGHT] != EATING) {
+        state_condvar[i] = EATING;
+        cond_signal(&mtp->cv[i]);
+    }
+}
+
+static void
+phi_take_forks_condvar(int32_t i) {
+    down(&mtp->mutex);
+    state_condvar[i] = HUNGRY;
+    phi_test_condvar(i);
+    if (state_condvar[i] != EATING) {
+        cond_wait(&mtp->cv[i]);
+    }
+    // Return the monitor to a signaler or a new entrant.
+    if (mtp->next_count > 0) {
+        up(&mtp->next);
+    }
+    else {
+        up(&mtp->mutex);
+    }
+}
+
+static void
+phi_put_forks_condvar(int32_t i) {
+    down(&mtp->mutex);
+    state_condvar[i] = THINKING;
+    phi_test_condvar(LEFT);
+    phi_test_condvar(RIGHT);
+    if (mtp->next_count > 0) {
+        up(&mtp->next);
+    }
+    else {
+        up(&mtp->mutex);
+    }
+}
 
 //---------- philosophers using monitor (condition variable) ----------------------
 int philosopher_using_condvar(void * arg) { /* arg is the No. of philosopher 0~N-1*/

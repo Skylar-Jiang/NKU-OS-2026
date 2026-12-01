@@ -1,0 +1,8 @@
+PASS empty signal leaves no stored notification
+PASS three waiters; each signal wakes exactly one
+PASS Hoare handoff; rewaiting returns ownership to signaler
+PASS two condition variables alternate for 2000 operations
+PASS all 27 local philosopher state combinations
+PASS five concurrent philosophers; 20000 meals; no adjacent eaters
+PASS original semaphore philosophers; 5000 meals
+SUMMARY checks=7 failed=0

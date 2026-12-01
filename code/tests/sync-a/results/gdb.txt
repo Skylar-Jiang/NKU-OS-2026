@@ -1,0 +1,54 @@
+0x0000000000001000 in ?? ()
+Breakpoint 1 at 0xffffffffc02045f8: file kern/sync/monitor.c, line 34.
+
+Breakpoint 1, cond_wait (cvp=0xffffffffc04e12d0) at kern/sync/monitor.c:34
+34	    monitor_t *mtp = cvp->owner;
+A WAIT ENTRY: pid, cv waiters, urgent signalers
+$1 = 2
+$2 = 0
+$3 = 0
+Temporary breakpoint 2 at 0xffffffffc0205ff0: file kern/sync/sync.h, line 12.
+
+Temporary breakpoint 2, schedule () at kern/sync/sync.h:12
+12	    if (read_csr(sstatus) & SSTATUS_SIE) {
+A WAITER BLOCKED: state and wait_state (WT_KSEM=256)
+$4 = PROC_SLEEPING
+$5 = 256
+#0  schedule () at kern/sync/sync.h:12
+#1  0xffffffffc020469c in __down (sem=sem@entry=0xffffffffc04e12d0, wait_state=256) at kern/sync/sem.c:44
+#2  0xffffffffc02047b8 in down (sem=sem@entry=0xffffffffc04e12d0) at kern/sync/sem.c:63
+#3  0xffffffffc020461a in cond_wait (cvp=0xffffffffc04e12d0) at kern/sync/monitor.c:43
+#4  0xffffffffc02064ce in test_cv_waiter (arg=<optimized out>) at kern/test/test_lab7.c:36
+Breakpoint 3 at 0xffffffffc020462e: file kern/sync/monitor.c, line 49.
+
+Breakpoint 3, cond_signal (cvp=0xffffffffc04e12d0) at kern/sync/monitor.c:49
+49	    if (cvp->count > 0) {
+A SIGNAL WITH WAITER: pid and cv waiters
+$6 = 1
+$7 = 2
+Temporary breakpoint 4 at 0xffffffffc0205ff0: file kern/sync/sync.h, line 12.
+
+Temporary breakpoint 4, schedule () at kern/sync/sync.h:12
+12	    if (read_csr(sstatus) & SSTATUS_SIE) {
+A SIGNALER BLOCKED: state, wait_state and call chain
+$8 = PROC_SLEEPING
+$9 = 256
+#0  schedule () at kern/sync/sync.h:12
+#1  0xffffffffc020469c in __down (sem=sem@entry=0xffffffffc02e0b48 <test_cv_mt+24>, wait_state=256) at kern/sync/sem.c:44
+#2  0xffffffffc02047b8 in down (sem=sem@entry=0xffffffffc02e0b48 <test_cv_mt+24>) at kern/sync/sem.c:63
+#3  0xffffffffc0204650 in cond_signal (cvp=<optimized out>) at kern/sync/monitor.c:54
+#4  0xffffffffc02068ba in test_lab7_condvar () at kern/test/test_lab7.c:163
+Temporary breakpoint 5 at 0xffffffffc020461a: file kern/sync/monitor.c, line 44.
+
+Temporary breakpoint 5, cond_wait (cvp=0xffffffffc04e12d0) at kern/sync/monitor.c:44
+44	    cvp->count --;
+A WAITER RESUMED: pid, waiters and urgent queue count
+$10 = 2
+$11 = 2
+$12 = 1
+$13 = 0
+#0  cond_wait (cvp=0xffffffffc04e12d0) at kern/sync/monitor.c:44
+#1  0xffffffffc02064ce in test_cv_waiter (arg=<optimized out>) at kern/test/test_lab7.c:36
+#2  0xffffffffc02048f4 in kernel_thread_entry () at kern/process/entry.S:5
+Backtrace stopped: frame did not save the PC
+[Inferior 1 (process 1) detached]
