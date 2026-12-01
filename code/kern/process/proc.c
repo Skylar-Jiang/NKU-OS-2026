@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <unistd.h>
+#include <sbi.h>
 
 /* ------------- process/thread mechanism design&implementation -------------
 (an simplified Linux process/thread mechanism )
@@ -946,6 +947,8 @@ init_main(void *arg)
     assert(nr_free_pages() <= nr_free_pages_store);
     assert(kernel_allocated_store == kallocated());
     cprintf("init check memory pass.\n");
+    /* Lab7's finite test workload is complete; init must not call do_exit. */
+    sbi_shutdown();
     return 0;
 }
 
