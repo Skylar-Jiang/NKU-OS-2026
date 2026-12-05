@@ -11,6 +11,7 @@
 static void
 cputch(int c, int *cnt)
 {
+    /* 已在S态，直接调用内核控制台层，不再通过用户SYS_putc入口。 */
     cons_putc(c);
     (*cnt)++;
 }

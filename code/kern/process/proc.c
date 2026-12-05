@@ -596,6 +596,8 @@ load_icode(unsigned char *binary, size_t size)
     memset(tf, 0, sizeof(struct trapframe));
     tf->gpr.sp = USTACKTOP;
     tf->epc = elf.e_entry;
+    /* SPP必须清零才能返回U态；SPIE置一让sret恢复SIE。
+     * SIE当前保持零，避免寄存器/栈恢复到一半时重新进中断。不是把SPP置一。 */
     tf->status = (sstatus & ~(SSTATUS_SPP | SSTATUS_SIE)) | SSTATUS_SPIE;
     return 0;
 
@@ -711,6 +713,7 @@ int do_exit(int error_code)
         panic("initproc exit.\n");
     }
 
+    /* exit先处理用户地址空间；PCB和当前正在使用的内核栈留给父进程wait。 */
     struct mm_struct *mm = current->mm;
     if (mm != NULL)
     {
@@ -765,6 +768,9 @@ int do_exit(int error_code)
  * Returns -E_BAD_PROC when there is no matching child and -E_INVAL when
  * code_store is not a writable address of the caller; in the latter case the
  * child is left unreclaimed so that a later valid wait can still collect it. */
+/* 答辩定位：pid==0扫描自己的全部子进程；pid!=0只查指定PID，
+ * 且必须验证parent==current。本实现不采用Linux waitpid的负PID进程组语义。
+ * 返回0表示成功回收，子进程退出码通过code_store输出，不是函数返回值。 */
 int do_wait(int pid, int *code_store)
 {
     struct mm_struct *mm = current->mm;
@@ -809,6 +815,8 @@ repeat:
     }
     if (haskid)
     {
+        /* 有符合条件的子进程但尚未退出：登记等待，再让出CPU。
+         * 退出方在同一中断保护协议下唤醒；醒来跳回repeat重新检查。 */
         current->state = PROC_SLEEPING;
         current->wait_state = WT_CHILD;
         local_intr_restore(intr_flag);
@@ -847,6 +855,7 @@ found:
         remove_links(proc); /* includes nr_process-- */
     }
     local_intr_restore(intr_flag);
+    /* 此时回收的是已经切走的僵尸子进程，不能由它在自己的栈上释放自己。 */
     put_kstack(proc);
     kfree(proc);
     return 0;
@@ -931,6 +940,9 @@ kernel_execve(const char *name, unsigned char *binary, size_t size)
     /* Evaluate every call before binding the register variables: a call
      * made after a1 is bound (e.g. strlen) would clobber it. */
     size_t len = strlen(name);
+    /* 课程ABI：a0=调用号，a1=name，a2=名字长度，a3=ELF缓冲区，a4=字节数。
+     * a7仅用于标识内核ebreak桥接，不是本课程用户ecall的调用号寄存器。
+     * 普通调用do_execve后ret仍在S态；此处需要真实trapframe和sret返回链。 */
     register uintptr_t a0 asm("a0") = SYS_exec;
     register uintptr_t a1 asm("a1") = (uintptr_t)name;
     register uintptr_t a2 asm("a2") = (uintptr_t)len;
@@ -971,12 +983,16 @@ init_main(void *arg)
     size_t nr_free_pages_store = nr_free_pages();
     size_t kernel_allocated_store = kallocated();
 
+    /* Lab4的init_main主要打印Hello；Lab5创建过渡线程user_main，
+     * 后者经exec变成用户进程。initproc本身仍在内核，负责等待和回收。 */
     int pid = kernel_thread(user_main, NULL, 0);
     if (pid <= 0)
     {
         panic("create user_main failed.\n");
     }
 
+    /* pid=0表示任意自己的子进程，包括被收养的孤儿；直到再无子进程。
+     * wait返回0不是子进程退出码，NULL表示本处不接收退出码。 */
     while (do_wait(0, NULL) == 0)
     {
         schedule();

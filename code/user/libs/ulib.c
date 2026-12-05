@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <ulib.h>
 
+/* 用户层exit只是封装：sys_exit -> ecall -> 内核sys_exit -> do_exit。
+ * 成功退出不会返回本用户程序；下面打印和死循环仅兜底意外返回。 */
 void
 exit(int error_code) {
     sys_exit(error_code);

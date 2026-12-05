@@ -39,6 +39,7 @@ static int (*syscalls[])(uint64_t arg[]) = {
 static int
 sys_exit(uint64_t arg[])
 {
+    /* 用户ulib.c的exit最终到这里；do_exit会调度离开，不正常返回用户。 */
     return do_exit((int)arg[0]);
 }
 

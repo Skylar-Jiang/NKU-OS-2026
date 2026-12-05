@@ -8,6 +8,8 @@
  * */
 static void
 cputch(int c, int *cnt) {
+    /* 格式化在用户态完成，每个输出字符经SYS_putc陷入内核。
+     * 用户程序不能直接调用控制台驱动；这里与内核同名cprintf不是同一份ELF代码。 */
     sys_putc(c);
     (*cnt) ++;
 }

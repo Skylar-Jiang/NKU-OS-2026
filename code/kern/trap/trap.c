@@ -254,6 +254,8 @@ void exception_handler(struct trapframe *tf)
         /* Only confirmed COW repair may return and retry the unchanged epc. */
         handle_store_page_fault(tf);
         return;
+    /* 用户请求先U->S；可返回调用经sret回U。exit成功则直接调度离开，
+     * 不存在“exit成功返回原用户调用点”的正常路径。 */
     case CAUSE_USER_ECALL:
         /* ECALL is always 32 bits. Advance before a handler can replace epc. */
         tf->epc += 4;
