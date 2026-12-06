@@ -85,6 +85,8 @@ sys_getpid(uint64_t arg[])
     return current->pid;
 }
 
+/* 输出单字符：arg[0]对应用户a1，交给cputchar走内核控制台。
+ * 调试hello时首次参数0x48就是H；返回0表示本次系统调用完成。 */
 static int
 sys_putc(uint64_t arg[])
 {
@@ -100,6 +102,9 @@ sys_pgdir(uint64_t arg[])
     return 0;
 }
 
+/* 内核系统调用分发器，不是user/libs/syscall.c中的同名用户封装。
+ * 课程ABI：a0=调用号/返回值，a1到a5=参数；不可套用Linux用a7放调用号的约定。
+ * 先检查表索引范围与非空项，再分发，最后将负错误码符号扩展写回RV64 a0。 */
 void
 syscall(void)
 {

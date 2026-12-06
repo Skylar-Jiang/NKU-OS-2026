@@ -5,6 +5,9 @@
 
 #define MAX_ARGS            5
 
+/* 用户侧系统调用入口：将调用号num放入a0，参数依次放入a1到a5，然后执行ecall。
+ * 发生U态同步异常后由内核分发；正常返回从ecall下一条继续，并读取a0结果。
+ * exit成功不回到这里；不要把用户封装与内核同名syscall当成一段代码。 */
 static inline int
 syscall(int64_t num, ...) {
     va_list ap;
@@ -61,6 +64,7 @@ sys_getpid(void) {
     return syscall(SYS_getpid);
 }
 
+/* 用户输出封装：只传递单个字符，真正操作控制台的是内核sys_putc。 */
 int
 sys_putc(int64_t c) {
     return syscall(SYS_putc, c);

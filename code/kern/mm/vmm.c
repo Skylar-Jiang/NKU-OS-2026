@@ -203,6 +203,8 @@ out:
 }
 
 //lab5 function3 2411788
+/* 复制VMA元数据并逐区域请求copy_range复制实际映射。
+ * VMA说明逻辑访问权限，PTE说明当前硬件映射；COW时VMA可写而PTE暂时只读。 */
 int dup_mmap(struct mm_struct *to, struct mm_struct *from)
 {
     assert(to != NULL && from != NULL && to != from);
@@ -219,6 +221,9 @@ int dup_mmap(struct mm_struct *to, struct mm_struct *from)
     return 0;
 }
 
+/* COW修复核心：先确认合法可写VMA和只读COW用户PTE，不能把任意只读页升级为可写。
+ * ref==1：已独占，直接恢复W并清COW；ref>1：新分配并复制一整页，只换当前映射。
+ * 成功返回0；OOM等失败返回负值，绝不能在未修复时盲目重试原写入。 */
 int do_cow_fault(struct mm_struct *mm, uintptr_t addr)
 {
     if (mm == NULL || mm->pgdir == NULL ||
@@ -232,10 +237,12 @@ int do_cow_fault(struct mm_struct *mm, uintptr_t addr)
         (PTE_V | PTE_U | PTE_R | PTE_COW) || (*pte & PTE_W)) goto out;
     struct Page *old = pte2page(*pte);
     uint32_t perm = ((*pte & 0x3ff) | PTE_W) & ~PTE_COW;
+    /* 唯一引用无需复制，但PTE仍须恢复写权限并刷新TLB。 */
     if (page_ref(old) == 1) {
         *pte = pte_create(page2ppn(old), perm);
         tlb_invalidate(mm->pgdir, va);
         ret = 0;
+    /* 多个映射共享旧页，后续page_insert负责新旧页引用与映射替换。 */
     } else if (page_ref(old) > 1) {
         struct Page *copy = alloc_page();
         if (copy == NULL) { ret = -E_NO_MEM; goto out; }
@@ -257,6 +264,8 @@ int cow_handle_store_fault(struct mm_struct *mm, uintptr_t fault_addr)
     return do_cow_fault(mm, fault_addr);
 }
 
+/* 先解除各VMA的叶子映射并减少数据页引用，再释放中间页表。
+ * COW共享页只有最后引用消失才回收；VMA/mm结构的销毁另由上层完成。 */
 void exit_mmap(struct mm_struct *mm)
 {
     assert(mm != NULL && mm_count(mm) == 0);
@@ -284,6 +293,9 @@ bool copy_from_user(struct mm_struct *mm, void *dst, const void *src, size_t len
     return 1;
 }
 
+/* 内核写用户数据也要遵守COW：物理页内核别名可能绕过用户PTE的W保护。
+ * 先验证全范围并逐页拆分COW，全部可写后才复制负载，避免跨页失败造成半写入。
+ * 失败时可留下合法私有页，但不得因此让父子共享数据相互污染。 */
 bool copy_to_user(struct mm_struct *mm, void *dst, const void *src, size_t len)
 {
     if (!user_mem_check(mm, (uintptr_t)dst, len, 1))

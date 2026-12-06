@@ -7,6 +7,9 @@
     .error "trapframe must preserve the 16-byte RISC-V stack alignment"
     .endif
     .align 2
+/* 中文阅读路线：硬件先记录sepc/scause/sstatus并转到stvec；以下汇编才负责换栈。
+ * 用户sp与sscratch交换后取得内核栈，S态来源则继续使用原内核栈。
+ * 36个槽保存32个GPR位置和4个CSR快照；RV64总计288字节，保持16字节对齐。 */
     .macro SAVE_ALL
     LOCAL _restore_kernel_sp
     LOCAL _save_context
@@ -58,6 +61,8 @@ _save_context:
     # get sr, epc, tval, cause
     # Set sscratch register to 0, so that if a recursive exception
     # occurs, the exception vector knows it came from the kernel
+/*     原s0到s4已经存好，所以此处可以借用它们暂存CSR。
+     * s0接收原sp，同时清sscratch；s2接收sepc，不是“s2等于sp”。 */
     csrrw s0, sscratch, x0
     csrr s1, sstatus
     csrr s2, sepc
@@ -71,6 +76,9 @@ _save_context:
     STORE s4, 35*REGBYTES(sp)
     .endm
 
+/* 恢复顺序：先保持SIE关闭，取出status/epc并准备sscratch，再恢复GPR。
+ * 返回U态时SPP=0，sscratch预留下一次Trap使用的内核栈顶；返回S态时置零。
+ * 最后恢复sp，避免在读完trapframe之前失去基址。 */
     .macro RESTORE_ALL
 
     #lab3：填写你在lab3中实现的代码，并进行修改补充
@@ -151,6 +159,8 @@ __trapret:
     # edited epc/status/GPRs; tval and cause remain diagnostic snapshots.
     RESTORE_ALL
     # return from supervisor call
+/*     sret按sepc设置下一条PC，按SPP决定U/S目标，并恢复中断状态。
+     * 它不同于按ra跳转的ret；系统调用返回值已在保存现场的a0中准备好。 */
     sret
     .size __trapret, .-__trapret
     .size __alltraps, .-__alltraps

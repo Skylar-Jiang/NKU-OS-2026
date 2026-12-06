@@ -38,6 +38,8 @@ int vcprintf(const char *fmt, va_list ap)
  * The return value is the number of characters which would be
  * written to stdout.
  * */
+/* 内核态同名打印：格式化后直接cons_putc，不必再走用户SYS_putc。
+ * 两份cprintf分别链接进内核ELF和用户ELF，名字一样但执行权限及地址不同。 */
 int cprintf(const char *fmt, ...)
 {
     va_list ap;

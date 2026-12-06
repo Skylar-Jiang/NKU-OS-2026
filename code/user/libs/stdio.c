@@ -36,6 +36,8 @@ vcprintf(const char *fmt, va_list ap) {
  * The return value is the number of characters which would be
  * written to stdout.
  * */
+/* 用户态格式化打印：vcprintf/vprintfmt拆出字符，cputch逐字符调用sys_putc。
+ * 所以字符串的一次cprintf可能产生多次ecall；本次GDB只截取第一个H的往返。 */
 int
 cprintf(const char *fmt, ...) {
     va_list ap;

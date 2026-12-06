@@ -230,6 +230,9 @@ handle_store_page_fault(struct trapframe *tf)
     store_page_fault_abort(tf, ret);
 }
 
+/* Lab5异常入口：用户ecall分发系统调用，写页异常尝试COW，非法用户访问按错误处理。
+ * scause描述陷入原因；系统调用具体编号仍从保存的a0读取。
+ * ecall需跳过原指令；COW成功修复必须保留epc重试，二者不能混用。 */
 void exception_handler(struct trapframe *tf)
 {
     switch (tf->cause)
@@ -307,6 +310,9 @@ static inline void trap_dispatch(struct trapframe *tf)
  * the code in kern/trap/trapentry.S restores the old CPU state saved in the
  * trapframe and then uses the iret instruction to return from the exception.
  * */
+/* C层统一入口：暂存current->tf，使系统调用能取得这一次的用户现场。
+ * 处理后恢复旧tf指针；原来来自U态时，再检查退出标记和need_resched，
+ * 必要时退出或调度，然后才允许恢复现场返回用户态。 */
 void trap(struct trapframe *tf)
 {
     // dispatch based on what type of trap occurred

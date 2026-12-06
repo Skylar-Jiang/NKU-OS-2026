@@ -22,6 +22,8 @@ wait(void) {
     return sys_wait(0, NULL);
 }
 
+/* 用户waitpid传递指定PID和退出码地址；wait()则传0和NULL表示等任意子进程。
+ * 本项目内核成功返回0，退出码经store输出，不套用Linux waitpid返回PID的语义。 */
 int
 waitpid(int pid, int *store) {
     return sys_wait(pid, store);

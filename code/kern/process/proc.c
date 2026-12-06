@@ -320,6 +320,9 @@ put_pgdir(struct mm_struct *mm)
 }
 
 //lab5 function3 2411788 update copy_mm
+/* 地址空间复制的三条路径：
+ * oldmm为空：内核线程，无用户空间可复制；CLONE_VM：共享同一个mm；
+ * 普通fork：新建mm和页表，再复制VMA及映射。COW只共享物理页，不共享mm本身。 */
 static int copy_mm(uint32_t clone_flags, struct proc_struct *proc)
 {
     struct mm_struct *old = current->mm;
@@ -346,6 +349,9 @@ out:
     return ret;
 }
 
+/* 子进程首次执行现场：在新内核栈顶放trapframe，复制父现场并将a0置0。
+ * context.ra指向forkret，先由switch_to返回到内核恢复入口，再经sret返回用户；
+ * 父进程得到子PID，子进程看到0，依靠两份现场形成fork的两条执行流。 */
 static void copy_thread(struct proc_struct *proc, uintptr_t stack, struct trapframe *tf)
 {
     proc->tf = (struct trapframe *)(proc->kstack + KSTACKSIZE) - 1;
@@ -462,6 +468,10 @@ load_segment(struct mm_struct *mm, const unsigned char *src, uintptr_t va,
  * the new mm committed, the old one released and current->tf rewritten to
  * enter the program at its ELF entry in U mode. */
 static int
+/* 装载ELF的核心函数（此处前面的static int是函数返回类型）。
+ * binary是已嵌入内核或由调用者提供的ELF字节，不是磁盘文件名。
+ * 新mm中完成段映射、文件数据复制、BSS清零与用户栈准备后，才提交新映像。
+ * 最后改写当前trapframe，使公共返回路径的sret进入新程序，而非普通ret。 */
 load_icode(unsigned char *binary, size_t size)
 {
     struct elfhdr elf;
@@ -572,6 +582,8 @@ load_icode(unsigned char *binary, size_t size)
 
     /* (6) Commit: from here on nothing can fail. binary is not read again,
      *     so it may disappear together with the old address space. */
+/*     提交点：上面的新映像已构造成功，此后才替换current的mm和根页表。
+     * 旧用户地址空间可能含有binary，完成读取之前绝不能提前释放。 */
     struct mm_struct *old_mm = current->mm;
     bool intr_flag;
     local_intr_save(intr_flag);
@@ -613,6 +625,9 @@ bad_mm:
  * On success current keeps its pid and process-tree links. On failure the
  * caller's old image is left intact (load_icode commits only on success),
  * so the error can be returned to it. */
+/* exec替换当前进程的用户映像，保留PID和父子关系，不新建进程。
+ * 用户传入的名字和ELF缓冲区必须先验证；内核过渡线程的调用与用户指针路径不同。
+ * 本组实现失败保留旧映像，成功后从新的用户入口执行，不回到旧用户调用点。 */
 int do_execve(const char *name, size_t len, unsigned char *binary, size_t size)
 {
     struct mm_struct *mm = current->mm;
@@ -666,6 +681,9 @@ int do_execve(const char *name, size_t len, unsigned char *binary, size_t size)
 
 //lab5 function3 2411788
 /* Integrated member C process-duplication implementation from 2499528. */
+/* fork主线：PCB -> 内核栈 -> mm -> trapframe/context -> PID与链表登记 -> 就绪。
+ * 前半段可能分配失败，必须按已取得资源逆序清理；最后才发布可调度子进程。
+ * 用户fork的epc已由ecall入口推进，子进程恢复后从调用的下一条指令继续。 */
 int do_fork(uint32_t clone_flags, uintptr_t stack, struct trapframe *tf)
 {
     if (nr_process >= MAX_PROCESS) return -E_NO_FREE_PROC;
@@ -1086,6 +1104,8 @@ void cpu_idle(void)
     }
 }
 
+/* 进程切换只恢复context，不直接完成U态返回：current、satp和TLB先更新，
+ * 再switch_to切换寄存器。local_intr_restore恢复原开关状态，不是无条件开中断。 */
 void proc_run(struct proc_struct *proc)
 {
     assert(proc != NULL && current != NULL);

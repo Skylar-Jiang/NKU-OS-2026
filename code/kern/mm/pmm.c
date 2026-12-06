@@ -383,6 +383,9 @@ void exit_range(pde_t *pgdir, uintptr_t start, uintptr_t end)
 
 
 //lab5 function3 2411788
+/* 按实际存在的用户页面复制映射：share在本调用路径中选择COW共享，而非CLONE_VM。
+ * COW让父子各有页表但共享数据页，原可写页两边均清W、置COW；真正只读页不授权写。
+ * 非共享分支分配独立页并复制内容，作为立即复制fork的实现及对照测试。 */
 int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool share)
 {
     assert(start % PGSIZE == 0 && end % PGSIZE == 0);
@@ -400,6 +403,7 @@ int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool shar
             local_intr_save(flag);
             int ret = page_insert(to, page, addr, perm);
             if (ret != 0) { local_intr_restore(flag); return ret; }
+            /* 子映射插入成功后再降父权限，避免本页插入失败先破坏父状态。 */
             *src = pte_create(page2ppn(page), perm);
             tlb_invalidate(from, addr);
             local_intr_restore(flag);
@@ -419,6 +423,9 @@ int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool shar
 
 //lab4 请补充你在lab4中的代码
 
+/* 统一映射接口：定位或建立PTE，维护新页引用并处理被替换的旧映射。
+ * 同一物理页只改权限时引用数不变；换成另一页才减少旧引用。
+ * COW调用方不能再手工重复增减一次，否则会泄漏或提前释放物理页。 */
 int page_insert(pde_t *pgdir, struct Page *page, uintptr_t la, uint32_t perm)
 {
     pde_t *pdep1 = &pgdir[PDX1(la)];
@@ -476,6 +483,8 @@ void page_remove(pde_t *pgdir, uintptr_t la)
 
 // invalidate a TLB entry, but only if the page tables being
 // edited are the ones currently in use by the processor.
+/* 页表变动后使当前hart的地址翻译缓存失效；本实现发出sfence.vma。
+ * 父页降权不刷新可能漏掉写保护，拆分后不刷新可能继续使用旧物理页。 */
 void tlb_invalidate(pde_t *pgdir, uintptr_t la)
 {
     asm volatile("sfence.vma %0" : : "r"(la));
