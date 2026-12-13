@@ -1,8 +1,24 @@
-# 操作系统课程实验小组仓库
+# Lab7 同步互斥
 
-本仓库用于维护操作系统课程实验。每次实验使用独立的 `labx` 分支管理，例如 `lab1`。
+本分支为 Lab7 实验提交分支：
 
-每个实验分支根目录包含：
+- `code/`：实验代码。以官方 Lab7 源码为基础，填入本组 Lab2～Lab6 的实现，并完成本实验各练习与 Challenge。
+- `report/`：实验报告 `report.md`、提示词汇总 `prompt.md` 和测试截图 `images/`。
 
-- `code/`：实验实现代码；
-- `report/`：实验提交材料，包含 `report.md`、`prompt.md` 和 `images/`。
+## 编译与运行
+
+```bash
+cd code
+make qemu        # 启动内核
+make grade       # 官方评分（条件变量、哲学家就餐）
+```
+
+## Challenge 1：死锁与临界区重入探测
+
+实现位于 `code/kern/sync/deadlock.[ch]`、`code/kern/sync/critical_guard.[ch]`，
+测试入口、场景说明与运行日志见 `code/tests/deadlock/README.md` 和 `code/tests/deadlock/results/`。
+
+```bash
+cd code
+tests/deadlock/run_all.sh
+```
