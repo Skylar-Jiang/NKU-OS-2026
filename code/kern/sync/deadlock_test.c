@@ -573,12 +573,51 @@ t14_reuse(void) {
     end("T14", f);
 }
 
+/* ---------------- fatal scenarios (production mode) ---------------- */
+
+static int
+scenario(const char *name) {
+    static const char *two[] = {"RA", "RB"}, *three[] = {"RA", "RB", "RC"};
+    dl_set_test_mode(0);
+    if (strcmp(name, "deadlock2") == 0) {
+        ring_start(2, two);
+        ring_finish(2);
+    } else if (strcmp(name, "deadlock3") == 0) {
+        ring_start(3, three);
+        ring_finish(3);
+    } else if (strcmp(name, "selflock") == 0) {
+        dl_mutex_init(&r1, "R1");
+        dl_mutex_lock(&r1);
+        dl_mutex_lock(&r1);
+    } else if (strcmp(name, "reentry") == 0) {
+        critical_guard_init(&cs1, "CS1");
+        critical_guard_enter(&cs1);
+        critical_guard_enter(&cs1);
+    } else if (strcmp(name, "conflict") == 0) {
+        critical_guard_init(&t11_cs, "BROKEN-CS");
+        sem_init(&t11_broken, 2);
+        sem_init(&t11_inside, 0);
+        t11_pid[0] = spawn(t11_worker, (void *)0, "t11_first");
+        t11_pid[1] = spawn(t11_worker, (void *)1, "t11_second");
+        reap(t11_pid[0]);
+        reap(t11_pid[1]);
+    } else if (strcmp(name, "badunlock") == 0) {
+        dl_mutex_init(&r1, "R1");
+        dl_mutex_unlock(&r1);
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
 void
 deadlock_test_run(const char *name) {
     cprintf("[LAB7-B][TEST] start '%s'\n", name);
     deadlock_init();
     failures = checks = 0;
     if (strcmp(name, "all") == 0) {
+        /* the suite triggers errors on purpose: record them, do not stop */
+        dl_set_test_mode(1);
         t01_register();
         t02_single();
         t03_contend();
@@ -596,6 +635,10 @@ deadlock_test_run(const char *name) {
         t14_reuse();
         cprintf("[LAB7-B][TEST] summary: %d checks, %d failures\n", checks, failures);
         cprintf("[LAB7-B][TEST] %s\n", failures == 0 ? "ALL PASS" : "SOME FAILED");
+        dl_set_test_mode(0);
+    } else if (scenario(name)) {
+        /* production path: a fatal scenario must end in the monitor */
+        cprintf("[LAB7-B][TEST] FAIL: scenario '%s' returned without a report\n", name);
     } else {
         cprintf("[LAB7-B][TEST] unknown scenario '%s'\n", name);
     }

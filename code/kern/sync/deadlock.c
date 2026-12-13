@@ -8,6 +8,8 @@
 #include <sem.h>
 #include <proc.h>
 #include <deadlock.h>
+#include <intr.h>
+#include <kmonitor.h>
 
 /*
  * Tracked mutexes and the thread/resource relations they produce.
@@ -41,6 +43,8 @@ static int untracked_waits;    /* waits not recorded because waiters[] was full 
 static dl_report_t last_report; /* the most recent violation */
 static dl_report_t scratch;     /* built with interrupts off, never on a stack */
 static int nr_violations;
+static bool test_mode;          /* record and return instead of stopping */
+static volatile bool in_handler;
 
 static bool proc_alive(struct proc_struct *proc, int pid);
 static dl_waiter_t *waiter_find(struct proc_struct *proc);
@@ -54,6 +58,7 @@ deadlock_init(void) {
     nr_registered = nr_waiters = untracked_waits = 0;
     memset(&last_report, 0, sizeof(last_report));
     nr_violations = 0;
+    test_mode = 0;
     local_intr_restore(intr_flag);
 }
 
@@ -470,13 +475,86 @@ dl_violation_count(void) {
     return nr_violations;
 }
 
-/* dl_report - keep and print a report; the caller then refuses the operation */
+void
+dl_set_test_mode(bool on) {
+    test_mode = on;
+}
+
+/*
+ * deadlock_handle_violation - the production reaction to a detected error.
+ *
+ * The report has already been copied out of the live structures. Local
+ * interrupts are switched off and stay off: the timer can no longer
+ * preempt this thread, so no other thread continues on the broken path,
+ * and the console is polled through SBI so kmonitor() still reads input.
+ * The module keeps no sleeping lock of its own, so nothing is held across
+ * the monitor. kmonitor() only returns if a command asks it to; the loop
+ * keeps the faulty path from ever being resumed.
+ */
+void
+deadlock_handle_violation(const dl_report_t *r) {
+    intr_disable();
+    if (in_handler) {
+        cprintf("[LAB7-B][MONITOR] nested violation (%s) while handling a report, ignored\n",
+                dl_kind_name(r->kind));
+        while (1) {
+            kmonitor(NULL);
+        }
+    }
+    in_handler = 1;
+    deadlock_dump(r);
+    cprintf("[LAB7-B][MONITOR] synchronization error detected, system stopped.\n");
+    cprintf("[LAB7-B][MONITOR] entering kernel monitor (try: help, kerninfo, lockinfo)\n");
+    while (1) {
+        kmonitor(NULL);
+        cprintf("[LAB7-B][MONITOR] monitor returned; the faulty path is not resumed\n");
+    }
+}
+
+/*
+ * dl_report - keep a report. In the normal (production) mode this never
+ * returns; in test mode the caller refuses the operation and goes on.
+ */
 int
 dl_report(dl_report_t *r) {
     last_report = *r;
     nr_violations++;
+    if (!test_mode) {
+        deadlock_handle_violation(&last_report);
+    }
     deadlock_dump(&last_report);
     return -E_BUSY;
+}
+
+/* dl_monitor_info - "lockinfo" command of the kernel monitor */
+void
+dl_monitor_info(void) {
+    int i;
+    cprintf("tracked mutexes: %d registered, %d blocked waiters, %d untracked waits\n",
+            nr_registered, nr_waiters, untracked_waits);
+    for (i = 0; i < DL_MAX_LOCKS; i++) {
+        dl_mutex_t *l = registry[i];
+        if (l == NULL) {
+            continue;
+        }
+        cprintf("  #%u '%s' %p: ", l->serial, l->name, l);
+        if (l->owner != NULL) {
+            cprintf("owner pid %d '%s'\n", l->owner_pid, l->owner->name);
+        } else {
+            cprintf("free\n");
+        }
+    }
+    for (i = 0; i < DL_MAX_WAITERS; i++) {
+        dl_waiter_t *w = &waiters[i];
+        if (w->proc != NULL) {
+            cprintf("  wait edge: pid %d -> #%u '%s' (owner pid %d)\n",
+                    w->pid, w->lock->serial, w->lock->name, w->lock->owner_pid);
+        }
+    }
+    cprintf("violations so far: %d, last: %s\n", nr_violations, dl_kind_name(last_report.kind));
+    if (last_report.kind != DL_NONE) {
+        deadlock_dump(&last_report);
+    }
 }
 
 /* ---------------- acquire / release ---------------- */
@@ -520,8 +598,10 @@ dl_mutex_lock(dl_mutex_t *lock) {
         dl_report_t *r = dl_report_begin(DL_DEADLOCK, pc);
         if (deadlock_detect(current, r)) {
             report_lock(r, lock);
-            waiter_remove(current);
+            /* production mode stops inside dl_report() with the edge kept
+             * (visible in the monitor); test mode withdraws the request */
             int ret = dl_report(r);
+            waiter_remove(current);
             local_intr_restore(intr_flag);
             return ret;
         }

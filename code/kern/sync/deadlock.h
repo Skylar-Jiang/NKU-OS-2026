@@ -90,6 +90,12 @@ const dl_report_t *dl_last_report(void);
 dl_report_t *dl_report_begin(dl_kind_t kind, uintptr_t pc);
 int dl_report(dl_report_t *report);
 uint32_t dl_new_serial(void);
+
+/* reaction: production mode prints the report and enters kmonitor() for
+ * good; test mode only records it so one boot can check many cases */
+void deadlock_handle_violation(const dl_report_t *report) __attribute__((noreturn));
+void dl_set_test_mode(bool on);
+void dl_monitor_info(void);
 int dl_violation_count(void);
 
 /* module */

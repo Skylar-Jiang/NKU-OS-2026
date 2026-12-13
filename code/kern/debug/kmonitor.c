@@ -21,6 +21,7 @@ static struct command commands[] = {
     {"help", "Display this list of commands.", mon_help},
     {"kerninfo", "Display information about the kernel.", mon_kerninfo},
     {"backtrace", "Print backtrace of stack frame.", mon_backtrace},
+    {"lockinfo", "Show tracked mutexes, wait edges and the last sync report.", mon_lockinfo},
 };
 
 /* return if kernel is panic, in kern/debug/panic.c */
@@ -130,3 +131,13 @@ mon_backtrace(int argc, char **argv, struct trapframe *tf) {
     return 0;
 }
 
+/* *
+ * mon_lockinfo - Lab7 Challenge 1: print the state kept by the deadlock and
+ * critical-section detector (kern/sync/deadlock.c).
+ * */
+int
+mon_lockinfo(int argc, char **argv, struct trapframe *tf) {
+    extern void dl_monitor_info(void);
+    dl_monitor_info();
+    return 0;
+}
