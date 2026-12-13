@@ -38,6 +38,13 @@ static dl_waiter_t waiters[DL_MAX_WAITERS];
 static int nr_waiters;
 static int untracked_waits;    /* waits not recorded because waiters[] was full */
 
+static dl_report_t last_report; /* the most recent violation */
+static dl_report_t scratch;     /* built with interrupts off, never on a stack */
+static int nr_violations;
+
+static bool proc_alive(struct proc_struct *proc, int pid);
+static dl_waiter_t *waiter_find(struct proc_struct *proc);
+
 void
 deadlock_init(void) {
     bool intr_flag;
@@ -45,6 +52,8 @@ deadlock_init(void) {
     memset(registry, 0, sizeof(registry));
     memset(waiters, 0, sizeof(waiters));
     nr_registered = nr_waiters = untracked_waits = 0;
+    memset(&last_report, 0, sizeof(last_report));
+    nr_violations = 0;
     local_intr_restore(intr_flag);
 }
 
@@ -206,6 +215,248 @@ set_owner(dl_mutex_t *lock, struct proc_struct *proc, uintptr_t pc) {
     lock->owner_pc = pc;
 }
 
+/* ---------------- diagnostics ---------------- */
+
+static const char *const kind_names[] = {
+    [DL_NONE] = "NONE",
+    [DL_DEADLOCK] = "DEADLOCK",
+    [DL_SELF_DEADLOCK] = "SELF-DEADLOCK",
+    [DL_BAD_UNLOCK] = "BAD-UNLOCK",
+    [DL_INVALID] = "INVALID-LOCK",
+    [DL_REENTRY] = "REENTRY",
+    [DL_CRITICAL_CONFLICT] = "CRITICAL-CONFLICT",
+    [DL_BAD_EXIT] = "BAD-EXIT",
+};
+
+const char *
+dl_kind_name(dl_kind_t kind) {
+    if (kind < 0 || kind > DL_BAD_EXIT) {
+        return "UNKNOWN";
+    }
+    return kind_names[kind];
+}
+
+static const char *
+state_name(int state) {
+    switch (state) {
+    case PROC_UNINIT: return "uninit";
+    case PROC_SLEEPING: return "sleeping";
+    case PROC_RUNNABLE: return "runnable";
+    case PROC_ZOMBIE: return "zombie";
+    }
+    return "?";
+}
+
+static void
+copy_name(char *dst, struct proc_struct *proc) {
+    memset(dst, 0, PROC_NAME_LEN + 1);
+    if (proc != NULL) {
+        strncpy(dst, proc->name, PROC_NAME_LEN);
+    }
+}
+
+/* report_begin - start a report about the current thread */
+static dl_report_t *
+report_begin(dl_kind_t kind, uintptr_t pc) {
+    dl_report_t *r = &scratch;
+    memset(r, 0, sizeof(*r));
+    r->kind = kind;
+    r->pid = current->pid;
+    copy_name(r->name, current);
+    r->pc = pc;
+    return r;
+}
+
+/* report_lock - copy a tracked mutex, its owner and its queued waiters */
+static void
+report_lock(dl_report_t *r, dl_mutex_t *lock) {
+    r->res_addr = lock;
+    if (!lock_registered(lock)) {
+        r->res_name = "(not registered)";
+        return;
+    }
+    r->res_id = lock->serial;
+    r->res_name = lock->name;
+    r->owner_pid = lock->owner_pid;
+    copy_name(r->owner_name, lock->owner);
+    r->owner_pc = lock->owner_pc;
+    list_entry_t *head = &(lock->sem.wait_queue.wait_head), *le = head;
+    while ((le = list_next(le)) != head) {
+        if (r->nwaiters < DL_MAX_SHOWN) {
+            r->waiter_pids[r->nwaiters] = le2wait(le, wait_link)->proc->pid;
+        }
+        r->nwaiters++;
+    }
+}
+
+static int
+held_by(struct proc_struct *proc) {
+    int i, n = 0;
+    for (i = 0; i < DL_MAX_LOCKS; i++) {
+        if (registry[i] != NULL && registry[i]->owner == proc) {
+            n++;
+        }
+    }
+    return n;
+}
+
+/*
+ * deadlock_detect - is `proc` part of a circular wait?
+ *
+ * Wait-for graph: an edge T -> U exists iff T has a wait record for a tracked
+ * mutex L and U is L's current owner. A tracked mutex has one owner and a
+ * thread waits for at most one mutex at a time, so every node has out-degree
+ * at most 1 and the graph is a set of chains. A cycle that appears when
+ * `proc` adds its edge must therefore pass through `proc`: following the
+ * single outgoing edge from `proc` either returns to `proc` (deadlock) or
+ * stops at a thread that is not waiting for a tracked mutex (no deadlock).
+ *
+ * Cost: O(W) steps with W <= DL_MAX_WAITERS, each step O(1) except the
+ * held-lock count used for the report (O(L)). Iterative, no allocation,
+ * no blocking; the caller keeps interrupts disabled so the snapshot is
+ * consistent.
+ */
+bool
+deadlock_detect(struct proc_struct *proc, dl_report_t *report) {
+    bool intr_flag, found = 0;
+    local_intr_save(intr_flag);
+    dl_report_t *r = report;
+    r->chain_len = 0;
+    struct proc_struct *t = proc;
+    int steps;
+    for (steps = 0; steps <= DL_MAX_WAITERS; steps++) {
+        dl_waiter_t *w = waiter_find(t);
+        if (w == NULL) {
+            break;                  /* t can still run: chain ends */
+        }
+        dl_mutex_t *l = w->lock;
+        struct proc_struct *owner = l->owner;
+        if (owner == NULL) {
+            break;                  /* being handed over or released */
+        }
+        if (!proc_alive(owner, l->owner_pid)) {
+            r->note = "owner exited while holding the mutex (abandoned lock)";
+            break;                  /* permanent wait, but not a cycle */
+        }
+        if (r->chain_len < DL_MAX_CHAIN) {
+            dl_node_t *n = &r->chain[r->chain_len];
+            n->pid = t->pid;
+            copy_name(n->name, t);
+            n->state = t->state;
+            n->held = held_by(t);
+            n->waits_id = l->serial;
+            n->waits_name = l->name;
+        }
+        r->chain_len++;
+        if (owner == proc) {
+            found = 1;
+            break;
+        }
+        t = owner;
+    }
+    if (found) {
+        int i, n = (r->chain_len < DL_MAX_CHAIN) ? r->chain_len : DL_MAX_CHAIN;
+        /* node i holds the mutex that node i-1 waits for */
+        for (i = 0; i < n; i++) {
+            dl_node_t *prev = &r->chain[(i + n - 1) % n];
+            r->chain[i].holds_id = prev->waits_id;
+            r->chain[i].holds_name = prev->waits_name;
+        }
+        /* The four necessary conditions, checked on this snapshot:
+         * - mutual exclusion: every mutex in the cycle is a single-owner
+         *   binary semaphore that is currently taken;
+         * - hold and wait: every thread in the cycle holds >= 1 tracked
+         *   mutex while it waits for another one;
+         * - no preemption: a tracked mutex can only be released by its owner
+         *   (dl_mutex_unlock refuses anybody else), nothing revokes it;
+         * - circular wait: the cycle found above. */
+        r->mutual_exclusion = 1;
+        r->hold_and_wait = 1;
+        for (i = 0; i < n; i++) {
+            if (r->chain[i].held < 1) {
+                r->hold_and_wait = 0;
+            }
+        }
+        r->no_preemption = 1;
+        r->circular_wait = 1;
+    }
+    local_intr_restore(intr_flag);
+    return found;
+}
+
+void
+deadlock_dump(const dl_report_t *r) {
+    const char *tag = (r->kind == DL_DEADLOCK || r->kind == DL_SELF_DEADLOCK) ? "DEADLOCK" :
+                      (r->kind == DL_REENTRY) ? "REENTRY" :
+                      (r->kind == DL_CRITICAL_CONFLICT) ? "CRITICAL-CONFLICT" : "ERROR";
+    int i;
+    cprintf("[LAB7-B][%s] ==================================================\n", tag);
+    cprintf("[LAB7-B][%s] type      : %s\n", tag, dl_kind_name(r->kind));
+    cprintf("[LAB7-B][%s] thread    : pid %d '%s', call site %p\n", tag, r->pid, r->name, (void *)r->pc);
+    cprintf("[LAB7-B][%s] resource  : #%u '%s' at %p\n", tag, r->res_id,
+            r->res_name != NULL ? r->res_name : "?", r->res_addr);
+    if (r->owner_pid != 0) {
+        cprintf("[LAB7-B][%s] owner     : pid %d '%s', acquired at %p\n", tag,
+                r->owner_pid, r->owner_name, (void *)r->owner_pc);
+    } else {
+        cprintf("[LAB7-B][%s] owner     : none\n", tag);
+    }
+    if (r->nwaiters > 0) {
+        cprintf("[LAB7-B][%s] waiters   :", tag);
+        for (i = 0; i < r->nwaiters && i < DL_MAX_SHOWN; i++) {
+            cprintf(" pid %d", r->waiter_pids[i]);
+        }
+        cprintf("%s\n", r->nwaiters > DL_MAX_SHOWN ? " ..." : "");
+    }
+    if (r->kind == DL_DEADLOCK) {
+        int n = (r->chain_len < DL_MAX_CHAIN) ? r->chain_len : DL_MAX_CHAIN;
+        cprintf("[LAB7-B][%s] wait-for cycle (%d threads):\n", tag, r->chain_len);
+        for (i = 0; i < n; i++) {
+            const dl_node_t *c = &r->chain[i];
+            cprintf("[LAB7-B][%s]   pid %d '%s' [%s] holds #%u '%s' -> waits #%u '%s' (owner pid %d)\n",
+                    tag, c->pid, c->name, state_name(c->state), c->holds_id, c->holds_name,
+                    c->waits_id, c->waits_name, r->chain[(i + 1) % n].pid);
+        }
+        cprintf("[LAB7-B][%s] cycle     :", tag);
+        for (i = 0; i < n; i++) {
+            cprintf(" %d ->", r->chain[i].pid);
+        }
+        cprintf(" %d\n", r->chain[0].pid);
+        cprintf("[LAB7-B][%s] conditions: mutual-exclusion=%s hold-and-wait=%s no-preemption=%s circular-wait=%s\n",
+                tag, r->mutual_exclusion ? "yes" : "no", r->hold_and_wait ? "yes" : "no",
+                r->no_preemption ? "yes" : "no", r->circular_wait ? "yes" : "no");
+        cprintf("[LAB7-B][%s] verdict   : all four necessary conditions hold for single-owner,\n", tag);
+        cprintf("[LAB7-B][%s]             non-revocable mutexes -> no thread in the cycle can proceed\n", tag);
+    }
+    if (r->kind == DL_SELF_DEADLOCK) {
+        cprintf("[LAB7-B][%s] cycle     : %d -> %d (thread waits for a mutex it already holds)\n",
+                tag, r->pid, r->pid);
+    }
+    if (r->note != NULL) {
+        cprintf("[LAB7-B][%s] note      : %s\n", tag, r->note);
+    }
+    cprintf("[LAB7-B][%s] ==================================================\n", tag);
+}
+
+const dl_report_t *
+dl_last_report(void) {
+    return &last_report;
+}
+
+int
+dl_violation_count(void) {
+    return nr_violations;
+}
+
+/* violation - keep and print a report; the caller then refuses the operation */
+static int
+violation(dl_report_t *r) {
+    last_report = *r;
+    nr_violations++;
+    deadlock_dump(&last_report);
+    return -E_BUSY;
+}
+
 /* ---------------- acquire / release ---------------- */
 
 int
@@ -214,8 +465,11 @@ dl_mutex_lock(dl_mutex_t *lock) {
     bool intr_flag;
     local_intr_save(intr_flag);
     if (!lock_registered(lock)) {
+        dl_report_t *r = report_begin(DL_INVALID, pc);
+        report_lock(r, lock);
+        r->note = "dl_mutex_lock on a lock that is not initialised or was destroyed";
+        violation(r);
         local_intr_restore(intr_flag);
-        cprintf("[LAB7-B][ERROR] dl_mutex_lock: %p is not a registered lock\n", lock);
         return -E_INVAL;
     }
     /* Case 1: free -> take it, no wait edge. */
@@ -226,16 +480,29 @@ dl_mutex_lock(dl_mutex_t *lock) {
     }
     /* Case 3: the owner asks again for a non-recursive lock. */
     if (lock->owner == current) {
+        dl_report_t *r = report_begin(DL_SELF_DEADLOCK, pc);
+        report_lock(r, lock);
+        r->note = "non-recursive mutex locked again by its owner; blocking would never end";
+        int ret = violation(r);
         local_intr_restore(intr_flag);
-        cprintf("[LAB7-B][ERROR] pid %d re-locks non-recursive lock #%u '%s'\n",
-                current->pid, lock->serial, lock->name);
-        return -E_BUSY;
+        return ret;
     }
     /* Case 2: held by another thread -> record the wait before blocking. */
     if (waiter_add(current, lock) == NULL) {
         untracked_waits++;
         cprintf("[LAB7-B][WARN] wait table full, wait of pid %d on #%u is not tracked\n",
                 current->pid, lock->serial);
+    } else {
+        /* The new edge current -> owner may close a cycle: check now,
+         * before really blocking, with interrupts still disabled. */
+        dl_report_t *r = report_begin(DL_DEADLOCK, pc);
+        if (deadlock_detect(current, r)) {
+            report_lock(r, lock);
+            waiter_remove(current);
+            int ret = violation(r);
+            local_intr_restore(intr_flag);
+            return ret;
+        }
     }
     local_intr_restore(intr_flag);
 
@@ -267,16 +534,23 @@ int
 dl_mutex_unlock(dl_mutex_t *lock) {
     bool intr_flag;
     local_intr_save(intr_flag);
+    uintptr_t pc = (uintptr_t)__builtin_return_address(0);
     if (!lock_registered(lock)) {
+        dl_report_t *r = report_begin(DL_INVALID, pc);
+        report_lock(r, lock);
+        r->note = "dl_mutex_unlock on a lock that is not initialised or was destroyed";
+        violation(r);
         local_intr_restore(intr_flag);
-        cprintf("[LAB7-B][ERROR] dl_mutex_unlock: %p is not a registered lock\n", lock);
         return -E_INVAL;
     }
     if (lock->owner != current) {
         /* Case 3: unlock of a free lock or by a non-owner. Nothing changes. */
+        dl_report_t *r = report_begin(DL_BAD_UNLOCK, pc);
+        report_lock(r, lock);
+        r->note = (lock->owner == NULL) ? "unlock of a mutex that is not held (double unlock)"
+                                        : "unlock by a thread that does not own the mutex";
+        violation(r);
         local_intr_restore(intr_flag);
-        cprintf("[LAB7-B][ERROR] pid %d unlocks lock #%u '%s' owned by pid %d\n",
-                current->pid, lock->serial, lock->name, lock->owner_pid);
         return -E_INVAL;
     }
     /*

@@ -3,6 +3,7 @@
 
 #include <defs.h>
 #include <sem.h>
+#include <proc.h>
 
 /*
  * Lab7 Challenge 1: tracked (monitored) mutexes.
@@ -33,6 +34,60 @@ typedef struct dl_mutex {
     int owner_pid;              /* owner's pid, checked against find_proc() */
     uintptr_t owner_pc;         /* caller that acquired it (diagnostics) */
 } dl_mutex_t;
+
+/* ---------------- diagnostics ---------------- */
+
+typedef enum {
+    DL_NONE = 0,
+    DL_DEADLOCK,            /* circular wait among tracked mutexes */
+    DL_SELF_DEADLOCK,       /* owner locks its own non-recursive mutex again */
+    DL_BAD_UNLOCK,          /* unlock of a free mutex or by a non-owner */
+    DL_INVALID,             /* unregistered or destroyed mutex used */
+    DL_REENTRY,             /* same thread enters a critical section twice */
+    DL_CRITICAL_CONFLICT,   /* two threads inside one critical section */
+    DL_BAD_EXIT,            /* exit of a free section or by a non-owner */
+} dl_kind_t;
+
+#define DL_MAX_CHAIN    16
+#define DL_MAX_SHOWN    8
+
+/* one thread of a wait-for chain: it holds `holds` and waits for `waits` */
+typedef struct {
+    int pid;
+    char name[PROC_NAME_LEN + 1];
+    int state;
+    int held;                       /* tracked mutexes held right now */
+    uint32_t holds_id, waits_id;
+    const char *holds_name, *waits_name;
+} dl_node_t;
+
+typedef struct {
+    dl_kind_t kind;
+    /* the thread that triggered the detection */
+    int pid;
+    char name[PROC_NAME_LEN + 1];
+    uintptr_t pc;                   /* its call site */
+    /* the resource involved */
+    const void *res_addr;
+    uint32_t res_id;
+    const char *res_name;
+    int owner_pid;
+    char owner_name[PROC_NAME_LEN + 1];
+    uintptr_t owner_pc;             /* where the owner acquired/entered it */
+    int nwaiters;
+    int waiter_pids[DL_MAX_SHOWN];
+    /* DL_DEADLOCK: the cycle, chain[0] is the requesting thread */
+    int chain_len;
+    dl_node_t chain[DL_MAX_CHAIN];
+    bool mutual_exclusion, hold_and_wait, no_preemption, circular_wait;
+    const char *note;
+} dl_report_t;
+
+const char *dl_kind_name(dl_kind_t kind);
+bool deadlock_detect(struct proc_struct *proc, dl_report_t *report);
+void deadlock_dump(const dl_report_t *report);
+const dl_report_t *dl_last_report(void);
+int dl_violation_count(void);
 
 /* module */
 void deadlock_init(void);

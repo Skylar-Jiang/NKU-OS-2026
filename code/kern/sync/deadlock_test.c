@@ -175,6 +175,220 @@ t04_trylock(void) {
     end("T04", f);
 }
 
+/* ---------------- T05 counting semaphore ---------------- */
+
+static semaphore_t t05_slots, t05_items;
+static int t05_produced, t05_consumed;
+
+static int
+t05_producer(void *arg) {
+    int i;
+    for (i = 0; i < 6; i++) {
+        down(&t05_slots);
+        t05_produced++;
+        up(&t05_items);
+        do_sleep(1);
+    }
+    return 0;
+}
+
+static int
+t05_consumer(void *arg) {
+    int i;
+    for (i = 0; i < 6; i++) {
+        down(&t05_items);           /* blocks often: counting semaphore */
+        t05_consumed++;
+        up(&t05_slots);
+        do_sleep(2);
+    }
+    return 0;
+}
+
+static void
+t05_counting(void) {
+    int f = failures, v = dl_violation_count();
+    begin("T05", "counting semaphore producer/consumer is not tracked");
+    sem_init(&t05_slots, 2);
+    sem_init(&t05_items, 0);
+    t05_produced = t05_consumed = 0;
+    int c = spawn(t05_consumer, NULL, "t05_cons");
+    int p = spawn(t05_producer, NULL, "t05_prod");
+    reap(p);
+    reap(c);
+    EXPECT(t05_produced == 6 && t05_consumed == 6, "all items transferred");
+    EXPECT(dl_violation_count() == v, "no false report");
+    EXPECT(dl_waiter_count() == 0, "semaphore waits are not tracked mutex waits");
+    end("T05", f);
+}
+
+/* ---------------- T06 long chain without a cycle ---------------- */
+
+#define CHAIN 4
+static dl_mutex_t chain_lock[CHAIN];
+static semaphore_t t06_go;
+
+/* thread i holds chain_lock[i] and waits for chain_lock[i+1]; the last
+ * owner is not waiting and releases after the whole chain has formed */
+static int
+t06_link(void *arg) {
+    int i = (int)(intptr_t)arg;
+    dl_mutex_lock(&chain_lock[i]);
+    up(&t06_go);
+    if (i + 1 < CHAIN) {
+        EXPECT(dl_mutex_lock(&chain_lock[i + 1]) == 0, "chain lock %d", i + 1);
+        dl_mutex_unlock(&chain_lock[i + 1]);
+    } else {
+        do_sleep(20);               /* let 0..CHAIN-2 block behind us */
+    }
+    dl_mutex_unlock(&chain_lock[i]);
+    return 0;
+}
+
+static void
+t06_chain(void) {
+    int f = failures, v = dl_violation_count(), i, pids[CHAIN];
+    begin("T06", "long wait chain without a cycle");
+    sem_init(&t06_go, 0);
+    for (i = 0; i < CHAIN; i++) {
+        dl_mutex_init(&chain_lock[i], "CHAIN");
+    }
+    /* start from the tail so that every lock is held before it is wanted */
+    for (i = CHAIN - 1; i >= 0; i--) {
+        pids[i] = spawn(t06_link, (void *)(intptr_t)i, "t06_link");
+        down(&t06_go);
+    }
+    for (i = 0; i + 1 < CHAIN; i++) {
+        wait_until_blocked(pids[i], &chain_lock[i + 1]);
+    }
+    EXPECT(dl_waiter_count() == CHAIN - 1, "%d waiters", dl_waiter_count());
+    dl_report_t r;
+    memset(&r, 0, sizeof(r));
+    EXPECT(!deadlock_detect(find_proc(pids[0]), &r), "no cycle from the head");
+    EXPECT(r.chain_len == CHAIN - 1, "chain length %d", r.chain_len);
+    EXPECT(dl_check_consistency() == 0, "consistent while blocked");
+    for (i = 0; i < CHAIN; i++) {
+        reap(pids[i]);
+    }
+    EXPECT(dl_violation_count() == v, "no false report");
+    for (i = 0; i < CHAIN; i++) {
+        EXPECT(dl_mutex_destroy(&chain_lock[i]) == 0, "destroy chain lock");
+    }
+    end("T06", f);
+}
+
+/* ---------------- T07/T08 circular wait ---------------- */
+
+#define RING_MAX 3
+static dl_mutex_t ring_lock[RING_MAX];
+static semaphore_t ring_held[RING_MAX];
+static int ring_n;
+static int ring_pid[RING_MAX];
+static int ring_result[RING_MAX];
+
+/*
+ * Thread i takes ring_lock[i], waits until every thread holds its first
+ * lock (barrier, no timing guess), then asks for ring_lock[(i+1) % n].
+ * Threads 0..n-2 block first; the last thread closes the cycle.
+ */
+static int
+ring_thread(void *arg) {
+    int i = (int)(intptr_t)arg, k;
+    dl_mutex_lock(&ring_lock[i]);
+    for (k = 0; k < ring_n; k++) {
+        up(&ring_held[k]);
+    }
+    for (k = 0; k < ring_n; k++) {
+        down(&ring_held[i]);
+    }
+    if (i == ring_n - 1) {
+        for (k = 0; k + 1 < ring_n; k++) {
+            wait_until_blocked(ring_pid[k], &ring_lock[k + 1]);
+        }
+    }
+    ring_result[i] = dl_mutex_lock(&ring_lock[(i + 1) % ring_n]);
+    if (ring_result[i] == 0) {
+        dl_mutex_unlock(&ring_lock[(i + 1) % ring_n]);
+    }
+    dl_mutex_unlock(&ring_lock[i]);
+    return 0;
+}
+
+static void
+ring_start(int n, const char *names[]) {
+    int i;
+    ring_n = n;
+    for (i = 0; i < n; i++) {
+        dl_mutex_init(&ring_lock[i], names[i]);
+        sem_init(&ring_held[i], 0);
+        ring_result[i] = 1;
+    }
+    for (i = 0; i < n; i++) {
+        ring_pid[i] = spawn(ring_thread, (void *)(intptr_t)i, "ring");
+    }
+}
+
+static void
+ring_finish(int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        reap(ring_pid[i]);
+        dl_mutex_destroy(&ring_lock[i]);
+    }
+}
+
+static void
+ring_check(const char *id, int n) {
+    int f = failures, v = dl_violation_count(), i;
+    static const char *names[] = {"RA", "RB", "RC"};
+    ring_start(n, names);
+    ring_finish(n);
+    const dl_report_t *r = dl_last_report();
+    EXPECT(dl_violation_count() == v + 1, "exactly one report");
+    EXPECT(r->kind == DL_DEADLOCK, "kind %s", dl_kind_name(r->kind));
+    EXPECT(r->chain_len == n, "cycle of %d threads, got %d", n, r->chain_len);
+    EXPECT(r->pid == ring_pid[n - 1], "detected by the thread closing the cycle");
+    for (i = 0; i < n && i < r->chain_len; i++) {
+        /* chain starts at the requester and follows the edges */
+        int expect = ring_pid[(n - 1 + i) % n];
+        EXPECT(r->chain[i].pid == expect, "node %d pid %d != %d", i, r->chain[i].pid, expect);
+        EXPECT(r->chain[i].held >= 1, "hold and wait at node %d", i);
+    }
+    EXPECT(r->mutual_exclusion && r->hold_and_wait && r->no_preemption && r->circular_wait,
+           "four conditions");
+    EXPECT(ring_result[n - 1] != 0, "closing request refused");
+    for (i = 0; i + 1 < n; i++) {
+        EXPECT(ring_result[i] == 0, "thread %d continued after the cycle was broken", i);
+    }
+    EXPECT(dl_waiter_count() == 0, "no wait edges left");
+    end(id, f);
+}
+
+static void
+t07_two(void) {
+    begin("T07", "two-thread circular wait");
+    ring_check("T07", 2);
+}
+
+static void
+t08_three(void) {
+    begin("T08", "three-thread circular wait");
+    ring_check("T08", 3);
+}
+
+/* ---------------- T09 self deadlock ---------------- */
+
+static void
+t09_self(void) {
+    int f = failures, v = dl_violation_count();
+    begin("T09", "thread re-locks its own non-recursive mutex");
+    dl_mutex_lock(&r1);
+    EXPECT(dl_mutex_lock(&r1) != 0, "second lock refused instead of blocking forever");
+    EXPECT(dl_violation_count() == v + 1 && dl_last_report()->kind == DL_SELF_DEADLOCK, "reported");
+    EXPECT(dl_mutex_owner(&r1) == current && dl_waiter_count() == 0, "state unchanged");
+    dl_mutex_unlock(&r1);
+    end("T09", f);
+}
+
 /* ---------------- T14 reuse and cleanup ---------------- */
 
 static void
@@ -208,6 +422,11 @@ deadlock_test_run(const char *name) {
         t02_single();
         t03_contend();
         t04_trylock();
+        t05_counting();
+        t06_chain();
+        t07_two();
+        t08_three();
+        t09_self();
         t14_reuse();
         cprintf("[LAB7-B][TEST] summary: %d checks, %d failures\n", checks, failures);
         cprintf("[LAB7-B][TEST] %s\n", failures == 0 ? "ALL PASS" : "SOME FAILED");
