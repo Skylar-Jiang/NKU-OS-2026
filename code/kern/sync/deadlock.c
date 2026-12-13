@@ -67,6 +67,16 @@ lock_registered(dl_mutex_t *lock) {
            registry[lock->slot] == lock;
 }
 
+/* dl_new_serial - ids shared by mutexes and critical guards, never reused */
+uint32_t
+dl_new_serial(void) {
+    bool intr_flag;
+    local_intr_save(intr_flag);
+    uint32_t id = next_serial++;
+    local_intr_restore(intr_flag);
+    return id;
+}
+
 bool
 dl_mutex_valid(dl_mutex_t *lock) {
     bool intr_flag, ok;
@@ -255,9 +265,9 @@ copy_name(char *dst, struct proc_struct *proc) {
     }
 }
 
-/* report_begin - start a report about the current thread */
-static dl_report_t *
-report_begin(dl_kind_t kind, uintptr_t pc) {
+/* dl_report_begin - start a report about the current thread (interrupts off) */
+dl_report_t *
+dl_report_begin(dl_kind_t kind, uintptr_t pc) {
     dl_report_t *r = &scratch;
     memset(r, 0, sizeof(*r));
     r->kind = kind;
@@ -428,6 +438,18 @@ deadlock_dump(const dl_report_t *r) {
         cprintf("[LAB7-B][%s] verdict   : all four necessary conditions hold for single-owner,\n", tag);
         cprintf("[LAB7-B][%s]             non-revocable mutexes -> no thread in the cycle can proceed\n", tag);
     }
+    if (r->kind == DL_REENTRY) {
+        cprintf("[LAB7-B][%s] re-entry  : pid %d '%s' is already inside (entered at %p)\n",
+                tag, r->owner_pid, r->owner_name, (void *)r->owner_pc);
+        cprintf("[LAB7-B][%s]             and enters the same section again at %p\n", tag, (void *)r->pc);
+    }
+    if (r->kind == DL_CRITICAL_CONFLICT) {
+        cprintf("[LAB7-B][%s] inside    : pid %d '%s' (entered at %p, has not left)\n",
+                tag, r->owner_pid, r->owner_name, (void *)r->owner_pc);
+        cprintf("[LAB7-B][%s] intruder  : pid %d '%s' (entering at %p)\n",
+                tag, r->pid, r->name, (void *)r->pc);
+        cprintf("[LAB7-B][%s] verdict   : mutual exclusion of the section is broken\n", tag);
+    }
     if (r->kind == DL_SELF_DEADLOCK) {
         cprintf("[LAB7-B][%s] cycle     : %d -> %d (thread waits for a mutex it already holds)\n",
                 tag, r->pid, r->pid);
@@ -448,9 +470,9 @@ dl_violation_count(void) {
     return nr_violations;
 }
 
-/* violation - keep and print a report; the caller then refuses the operation */
-static int
-violation(dl_report_t *r) {
+/* dl_report - keep and print a report; the caller then refuses the operation */
+int
+dl_report(dl_report_t *r) {
     last_report = *r;
     nr_violations++;
     deadlock_dump(&last_report);
@@ -465,10 +487,10 @@ dl_mutex_lock(dl_mutex_t *lock) {
     bool intr_flag;
     local_intr_save(intr_flag);
     if (!lock_registered(lock)) {
-        dl_report_t *r = report_begin(DL_INVALID, pc);
+        dl_report_t *r = dl_report_begin(DL_INVALID, pc);
         report_lock(r, lock);
         r->note = "dl_mutex_lock on a lock that is not initialised or was destroyed";
-        violation(r);
+        dl_report(r);
         local_intr_restore(intr_flag);
         return -E_INVAL;
     }
@@ -480,10 +502,10 @@ dl_mutex_lock(dl_mutex_t *lock) {
     }
     /* Case 3: the owner asks again for a non-recursive lock. */
     if (lock->owner == current) {
-        dl_report_t *r = report_begin(DL_SELF_DEADLOCK, pc);
+        dl_report_t *r = dl_report_begin(DL_SELF_DEADLOCK, pc);
         report_lock(r, lock);
         r->note = "non-recursive mutex locked again by its owner; blocking would never end";
-        int ret = violation(r);
+        int ret = dl_report(r);
         local_intr_restore(intr_flag);
         return ret;
     }
@@ -495,11 +517,11 @@ dl_mutex_lock(dl_mutex_t *lock) {
     } else {
         /* The new edge current -> owner may close a cycle: check now,
          * before really blocking, with interrupts still disabled. */
-        dl_report_t *r = report_begin(DL_DEADLOCK, pc);
+        dl_report_t *r = dl_report_begin(DL_DEADLOCK, pc);
         if (deadlock_detect(current, r)) {
             report_lock(r, lock);
             waiter_remove(current);
-            int ret = violation(r);
+            int ret = dl_report(r);
             local_intr_restore(intr_flag);
             return ret;
         }
@@ -536,20 +558,20 @@ dl_mutex_unlock(dl_mutex_t *lock) {
     local_intr_save(intr_flag);
     uintptr_t pc = (uintptr_t)__builtin_return_address(0);
     if (!lock_registered(lock)) {
-        dl_report_t *r = report_begin(DL_INVALID, pc);
+        dl_report_t *r = dl_report_begin(DL_INVALID, pc);
         report_lock(r, lock);
         r->note = "dl_mutex_unlock on a lock that is not initialised or was destroyed";
-        violation(r);
+        dl_report(r);
         local_intr_restore(intr_flag);
         return -E_INVAL;
     }
     if (lock->owner != current) {
         /* Case 3: unlock of a free lock or by a non-owner. Nothing changes. */
-        dl_report_t *r = report_begin(DL_BAD_UNLOCK, pc);
+        dl_report_t *r = dl_report_begin(DL_BAD_UNLOCK, pc);
         report_lock(r, lock);
         r->note = (lock->owner == NULL) ? "unlock of a mutex that is not held (double unlock)"
                                         : "unlock by a thread that does not own the mutex";
-        violation(r);
+        dl_report(r);
         local_intr_restore(intr_flag);
         return -E_INVAL;
     }

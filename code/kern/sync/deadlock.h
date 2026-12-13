@@ -87,6 +87,9 @@ const char *dl_kind_name(dl_kind_t kind);
 bool deadlock_detect(struct proc_struct *proc, dl_report_t *report);
 void deadlock_dump(const dl_report_t *report);
 const dl_report_t *dl_last_report(void);
+dl_report_t *dl_report_begin(dl_kind_t kind, uintptr_t pc);
+int dl_report(dl_report_t *report);
+uint32_t dl_new_serial(void);
 int dl_violation_count(void);
 
 /* module */

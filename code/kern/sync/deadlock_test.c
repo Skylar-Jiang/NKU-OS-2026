@@ -8,6 +8,7 @@
 #include <sched.h>
 #include <deadlock.h>
 #include <deadlock_test.h>
+#include <critical_guard.h>
 
 /*
  * Real-thread tests for the tracked mutexes. Every scenario creates uCore
@@ -389,6 +390,166 @@ t09_self(void) {
     end("T09", f);
 }
 
+/* ---------------- T10 re-entry ---------------- */
+
+static critical_guard_t cs1, cs2;
+
+static void
+t10_reentry(void) {
+    int f = failures, v = dl_violation_count();
+    begin("T10", "same thread re-enters a non-reentrant critical section");
+    critical_guard_init(&cs1, "CS1");
+    EXPECT(critical_guard_enter(&cs1) == 0, "first entry");
+    EXPECT(critical_guard_enter(&cs1) != 0, "second entry reported");
+    const dl_report_t *r = dl_last_report();
+    EXPECT(dl_violation_count() == v + 1 && r->kind == DL_REENTRY, "kind %s", dl_kind_name(r->kind));
+    EXPECT(r->pid == current->pid && r->owner_pid == current->pid, "pids");
+    EXPECT(critical_guard_owner(&cs1) == current, "owner kept");
+    EXPECT(critical_guard_exit(&cs1) == 0, "exit");
+    EXPECT(critical_guard_owner(&cs1) == NULL, "empty");
+    end("T10", f);
+}
+
+/* ---------------- T11 conflict ---------------- */
+
+/* A deliberately broken "mutex": the semaphore starts at 2, so two
+ * threads pass it. The guard behind it must notice both inside. */
+static semaphore_t t11_broken, t11_inside;
+static critical_guard_t t11_cs;
+static int t11_ret[2];
+static int t11_pid[2];
+
+static int
+t11_worker(void *arg) {
+    int i = (int)(intptr_t)arg;
+    down(&t11_broken);
+    if (i == 1) {
+        down(&t11_inside);          /* worker 0 is inside for sure */
+    }
+    t11_ret[i] = critical_guard_enter(&t11_cs);
+    if (i == 0) {
+        up(&t11_inside);
+        do_sleep(5);                /* still inside while worker 1 enters */
+    }
+    if (t11_ret[i] == 0) {
+        critical_guard_exit(&t11_cs);
+    }
+    up(&t11_broken);
+    return 0;
+}
+
+static void
+t11_conflict(void) {
+    int f = failures, v = dl_violation_count();
+    begin("T11", "two threads inside one critical section");
+    critical_guard_init(&t11_cs, "BROKEN-CS");
+    sem_init(&t11_broken, 2);
+    sem_init(&t11_inside, 0);
+    t11_pid[0] = spawn(t11_worker, (void *)0, "t11_first");
+    t11_pid[1] = spawn(t11_worker, (void *)1, "t11_second");
+    reap(t11_pid[0]);
+    reap(t11_pid[1]);
+    const dl_report_t *r = dl_last_report();
+    EXPECT(t11_ret[0] == 0 && t11_ret[1] != 0, "second entry reported");
+    EXPECT(dl_violation_count() == v + 1 && r->kind == DL_CRITICAL_CONFLICT, "kind %s", dl_kind_name(r->kind));
+    EXPECT(r->owner_pid == t11_pid[0] && r->pid == t11_pid[1], "owner %d intruder %d", r->owner_pid, r->pid);
+    EXPECT(critical_guard_owner(&t11_cs) == NULL, "section empty afterwards");
+    end("T11", f);
+}
+
+/* the same section behind a correct tracked mutex: contention only */
+static dl_mutex_t t11_lock;
+static critical_guard_t t11_ok_cs;
+
+static int
+t11_correct_worker(void *arg) {
+    int i;
+    for (i = 0; i < 3; i++) {
+        dl_mutex_lock(&t11_lock);
+        critical_guard_enter(&t11_ok_cs);
+        do_sleep(2);
+        critical_guard_exit(&t11_ok_cs);
+        dl_mutex_unlock(&t11_lock);
+    }
+    return 0;
+}
+
+static void
+t11_contention(void) {
+    int f = failures, v = dl_violation_count();
+    begin("T11b", "lock contention in front of a section is not a conflict");
+    dl_mutex_init(&t11_lock, "CS-LOCK");
+    critical_guard_init(&t11_ok_cs, "GOOD-CS");
+    int a = spawn(t11_correct_worker, NULL, "t11_ok_a");
+    int b = spawn(t11_correct_worker, NULL, "t11_ok_b");
+    int c = spawn(t11_correct_worker, NULL, "t11_ok_c");
+    reap(a);
+    reap(b);
+    reap(c);
+    EXPECT(dl_violation_count() == v, "no false report");
+    EXPECT(t11_ok_cs.entries == 9, "entries %u", t11_ok_cs.entries);
+    dl_mutex_destroy(&t11_lock);
+    end("T11b", f);
+}
+
+/* ---------------- T12 nesting ---------------- */
+
+static void
+t12_nesting(void) {
+    int f = failures, v = dl_violation_count();
+    begin("T12", "different critical sections nest legally");
+    critical_guard_init(&cs2, "CS2");
+    EXPECT(critical_guard_enter(&cs1) == 0, "enter CS1");
+    EXPECT(critical_guard_enter(&cs2) == 0, "enter CS2 inside CS1");
+    EXPECT(dl_mutex_lock(&r1) == 0 && dl_mutex_lock(&r2) == 0, "two tracked mutexes");
+    EXPECT(dl_held_count(current) == 2, "holds two");
+    dl_mutex_unlock(&r2);
+    dl_mutex_unlock(&r1);
+    EXPECT(critical_guard_exit(&cs2) == 0 && critical_guard_exit(&cs1) == 0, "exits");
+    EXPECT(dl_violation_count() == v, "no false report");
+    end("T12", f);
+}
+
+/* ---------------- T13 bad release / exit ---------------- */
+
+static semaphore_t t13_go, t13_done;
+
+static int
+t13_owner(void *arg) {
+    dl_mutex_lock(&r1);
+    critical_guard_enter(&cs1);
+    up(&t13_go);
+    down(&t13_done);
+    critical_guard_exit(&cs1);
+    dl_mutex_unlock(&r1);
+    return 0;
+}
+
+static void
+t13_bad_release(void) {
+    int f = failures, v = dl_violation_count();
+    begin("T13", "illegal unlock and illegal exit");
+    EXPECT(dl_mutex_unlock(&r1) != 0, "unlock of a free mutex");
+    EXPECT(dl_last_report()->kind == DL_BAD_UNLOCK, "BAD-UNLOCK");
+    EXPECT(r1.sem.value == 1 && dl_mutex_owner(&r1) == NULL, "count not raised");
+    EXPECT(critical_guard_exit(&cs1) != 0, "exit of an empty section");
+    EXPECT(dl_last_report()->kind == DL_BAD_EXIT, "BAD-EXIT");
+
+    sem_init(&t13_go, 0);
+    sem_init(&t13_done, 0);
+    int pid = spawn(t13_owner, NULL, "t13_owner");
+    down(&t13_go);
+    EXPECT(dl_mutex_unlock(&r1) != 0, "unlock by non-owner");
+    EXPECT(dl_mutex_owner(&r1) == find_proc(pid), "owner unchanged");
+    EXPECT(critical_guard_exit(&cs1) != 0, "exit by non-owner");
+    EXPECT(critical_guard_owner(&cs1) == find_proc(pid), "section owner unchanged");
+    up(&t13_done);
+    reap(pid);
+    EXPECT(dl_violation_count() == v + 4, "four reports");
+    EXPECT(dl_mutex_owner(&r1) == NULL && critical_guard_owner(&cs1) == NULL, "clean");
+    end("T13", f);
+}
+
 /* ---------------- T14 reuse and cleanup ---------------- */
 
 static void
@@ -427,6 +588,11 @@ deadlock_test_run(const char *name) {
         t07_two();
         t08_three();
         t09_self();
+        t10_reentry();
+        t11_conflict();
+        t11_contention();
+        t12_nesting();
+        t13_bad_release();
         t14_reuse();
         cprintf("[LAB7-B][TEST] summary: %d checks, %d failures\n", checks, failures);
         cprintf("[LAB7-B][TEST] %s\n", failures == 0 ? "ALL PASS" : "SOME FAILED");
