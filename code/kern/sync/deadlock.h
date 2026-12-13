@@ -117,6 +117,7 @@ dl_mutex_t *dl_waiting_on(struct proc_struct *proc);
 int dl_held_count(struct proc_struct *proc);
 int dl_registered_count(void);
 int dl_waiter_count(void);
+int dl_untracked_count(void);
 int dl_check_consistency(void);
 
 #endif /* !__KERN_SYNC_DEADLOCK_H__ */

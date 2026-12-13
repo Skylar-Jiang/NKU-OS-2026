@@ -721,6 +721,11 @@ dl_waiter_count(void) {
     return nr_waiters;
 }
 
+int
+dl_untracked_count(void) {
+    return untracked_waits;
+}
+
 /*
  * dl_check_consistency - compare the records with the real semaphores.
  * Returns the number of inconsistencies found (0 = consistent).

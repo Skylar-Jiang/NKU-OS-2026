@@ -573,6 +573,128 @@ t14_reuse(void) {
     end("T14", f);
 }
 
+/* ---------------- T15 stress ---------------- */
+
+#define T15_THREADS 5
+#define T15_ROUNDS  12
+static critical_guard_t t15_cs;
+static int t15_total;
+
+static int
+t15_worker(void *arg) {
+    int i;
+    for (i = 0; i < T15_ROUNDS; i++) {
+        /* same global order R1 -> R2 everywhere: contention, never a cycle */
+        dl_mutex_lock(&r1);
+        dl_mutex_lock(&r2);
+        critical_guard_enter(&t15_cs);
+        t15_total++;
+        if ((i + (int)(intptr_t)arg) % 3 == 0) {
+            do_sleep(1);            /* get preempted inside the section */
+        }
+        critical_guard_exit(&t15_cs);
+        dl_mutex_unlock(&r2);
+        if (!dl_mutex_trylock(&r3)) {
+            dl_mutex_lock(&r3);
+        }
+        dl_mutex_unlock(&r3);
+        dl_mutex_unlock(&r1);
+    }
+    return 0;
+}
+
+static void
+t15_stress(void) {
+    int f = failures, v = dl_violation_count(), i, pids[T15_THREADS];
+    begin("T15", "multi-round normal synchronization (5 threads x 12 rounds)");
+    dl_mutex_init(&r3, "R3");
+    critical_guard_init(&t15_cs, "STRESS-CS");
+    t15_total = 0;
+    int regs = dl_registered_count();
+    for (i = 0; i < T15_THREADS; i++) {
+        pids[i] = spawn(t15_worker, (void *)(intptr_t)i, "t15_worker");
+    }
+    for (i = 0; i < T15_THREADS; i++) {
+        reap(pids[i]);
+    }
+    EXPECT(t15_total == T15_THREADS * T15_ROUNDS, "total %d", t15_total);
+    EXPECT(dl_violation_count() == v, "no false report");
+    EXPECT(dl_waiter_count() == 0 && dl_registered_count() == regs, "no leaked records");
+    EXPECT(dl_mutex_owner(&r1) == NULL && dl_mutex_owner(&r2) == NULL &&
+           dl_mutex_owner(&r3) == NULL && critical_guard_owner(&t15_cs) == NULL, "all free");
+    EXPECT(dl_mutex_destroy(&r3) == 0, "destroy R3");
+    end("T15", f);
+}
+
+/* ---------------- T17 capacity and bad parameters ---------------- */
+
+static dl_mutex_t many[DL_MAX_LOCKS + 1];
+static dl_mutex_t t17_lock;
+static int t17_done;
+
+static int
+t17_waiter(void *arg) {
+    dl_mutex_lock(&t17_lock);
+    t17_done++;
+    dl_mutex_unlock(&t17_lock);
+    return 0;
+}
+
+static void
+t17_bounds(void) {
+    int f = failures, i, ok = 0;
+    begin("T17", "capacity limits and invalid parameters");
+    EXPECT(dl_mutex_init(NULL, "x") == -E_INVAL, "NULL lock");
+    critical_guard_t raw;
+    memset(&raw, 0, sizeof(raw));
+    EXPECT(critical_guard_enter(&raw) != 0 && dl_last_report()->kind == DL_INVALID, "uninitialised guard");
+    EXPECT(dl_mutex_unlock(&many[0]) != 0 && dl_last_report()->kind == DL_INVALID, "unregistered unlock");
+    EXPECT(!dl_mutex_trylock(&many[0]), "unregistered trylock");
+
+    /* registry: fill it, one more must be refused, nothing overwritten */
+    int before = dl_registered_count();
+    for (i = 0; i <= DL_MAX_LOCKS; i++) {
+        if (dl_mutex_init(&many[i], "MANY") == 0) {
+            ok++;
+        }
+    }
+    EXPECT(ok == DL_MAX_LOCKS - before, "registered %d of %d free slots", ok, DL_MAX_LOCKS - before);
+    EXPECT(dl_registered_count() == DL_MAX_LOCKS, "registry full");
+    EXPECT(dl_mutex_valid(&r1) && dl_mutex_valid(&r2), "old locks still valid");
+    EXPECT(dl_check_consistency() == 0, "consistent when full");
+    for (i = 0; i <= DL_MAX_LOCKS; i++) {
+        if (dl_mutex_valid(&many[i])) {
+            dl_mutex_destroy(&many[i]);
+        }
+    }
+    EXPECT(dl_registered_count() == before, "slots released");
+
+    /* wait table: DL_MAX_WAITERS + 1 real threads block on one mutex */
+    dl_mutex_init(&t17_lock, "CROWDED");
+    int untracked = dl_untracked_count(), pids[DL_MAX_WAITERS + 1];
+    t17_done = 0;
+    dl_mutex_lock(&t17_lock);
+    for (i = 0; i <= DL_MAX_WAITERS; i++) {
+        pids[i] = spawn(t17_waiter, NULL, "t17_waiter");
+    }
+    for (i = 0; i <= DL_MAX_WAITERS; i++) {
+        struct proc_struct *p = find_proc(pids[i]);
+        while (p->state != PROC_SLEEPING) {
+            do_sleep(1);
+        }
+    }
+    EXPECT(dl_waiter_count() == DL_MAX_WAITERS, "table full: %d", dl_waiter_count());
+    EXPECT(dl_untracked_count() == untracked + 1, "one wait not tracked");
+    dl_mutex_unlock(&t17_lock);
+    for (i = 0; i <= DL_MAX_WAITERS; i++) {
+        reap(pids[i]);
+    }
+    EXPECT(t17_done == DL_MAX_WAITERS + 1, "every waiter got the lock: %d", t17_done);
+    EXPECT(dl_waiter_count() == 0, "table drained");
+    EXPECT(dl_mutex_destroy(&t17_lock) == 0, "destroy");
+    end("T17", f);
+}
+
 /* ---------------- fatal scenarios (production mode) ---------------- */
 
 static int
@@ -633,6 +755,8 @@ deadlock_test_run(const char *name) {
         t12_nesting();
         t13_bad_release();
         t14_reuse();
+        t15_stress();
+        t17_bounds();
         cprintf("[LAB7-B][TEST] summary: %d checks, %d failures\n", checks, failures);
         cprintf("[LAB7-B][TEST] %s\n", failures == 0 ? "ALL PASS" : "SOME FAILED");
         dl_set_test_mode(0);
