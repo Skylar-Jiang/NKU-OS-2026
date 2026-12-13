@@ -760,6 +760,13 @@ deadlock_test_run(const char *name) {
         cprintf("[LAB7-B][TEST] summary: %d checks, %d failures\n", checks, failures);
         cprintf("[LAB7-B][TEST] %s\n", failures == 0 ? "ALL PASS" : "SOME FAILED");
         dl_set_test_mode(0);
+    } else if (strcmp(name, "contend") == 0) {
+        /* non-fatal: normal blocking and hand-over, used under GDB */
+        dl_set_test_mode(1);
+        t01_register();
+        t03_contend();
+        dl_set_test_mode(0);
+        cprintf("[LAB7-B][TEST] %s\n", failures == 0 ? "ALL PASS" : "SOME FAILED");
     } else if (scenario(name)) {
         /* production path: a fatal scenario must end in the monitor */
         cprintf("[LAB7-B][TEST] FAIL: scenario '%s' returned without a report\n", name);

@@ -7,6 +7,7 @@
 #
 #   scenario          : all | deadlock2 | deadlock3 | selflock | reentry | conflict | ...
 #   monitor-commands  : optional, e.g. "help;kerninfo;lockinfo" typed at the K> prompt
+#   GDB=1             : start QEMU halted and drive it with observe.gdb
 #
 # Output: tests/deadlock/results/<scenario>.txt
 set -uo pipefail
@@ -67,6 +68,28 @@ feed() {
     done
     sleep 2
 }
+
+if [ "${GDB:-0}" = 1 ]; then
+    # Debug run: QEMU waits for GDB, observe.gdb prints the lock life cycle.
+    port=${GDB_PORT:-12510}
+    log=$results/$case_name.gdb.txt
+    src=kern/sync/deadlock.c
+    line() { grep -n -F -- "$1" "$src" | sed -n "${2:-1}p" | cut -d: -f1; }
+    sed -e "s/@PORT@/$port/" \
+        -e "s/@ACQUIRED@/$(line 'set_owner(lock, current, pc);' 1)/" \
+        -e "s/@AFTER_DOWN@/$(line 'set_owner(lock, current, pc);' 2)/" \
+        -e "s/@HANDOFF@/$(line 'set_owner(lock, w->proc, 0);')/" \
+        tests/deadlock/observe.gdb >"$tmp/observe.gdb"
+    "$qemu" -machine virt -nographic -bios default \
+        -device loader,file="$tmp/bin/ucore.img",addr=0x80200000 -no-reboot \
+        -S -gdb tcp:127.0.0.1:$port </dev/null >"$results/$case_name.qemu.txt" 2>&1 &
+    qpid=$!
+    sleep 1
+    (cd "$tmp" && timeout "$limit" riscv64-unknown-elf-gdb -q -batch -x "$tmp/observe.gdb" bin/kernel) >"$log" 2>&1
+    kill "$qpid" 2>/dev/null; wait "$qpid" 2>/dev/null
+    grep -a "^\[GDB\]\|sstatus\|^#" "$log"
+    exit 0
+fi
 
 if [ -n "$commands" ]; then
     feed | timeout "$limit" "$qemu" -machine virt -nographic -bios default \

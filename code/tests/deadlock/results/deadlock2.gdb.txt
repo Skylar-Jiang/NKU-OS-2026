@@ -1,0 +1,32 @@
+0x0000000000001000 in ?? ()
+Breakpoint 1 at 0xffffffffc0205590: file kern/sync/sync.h, line 12.
+Breakpoint 2 at 0xffffffffc0205798: file kern/sync/deadlock.c, line 577.
+Breakpoint 3 at 0xffffffffc020a270: file kern/sync/sem.c, line 63.
+Breakpoint 4 at 0xffffffffc020bc30: file kern/sync/sync.h, line 12.
+Breakpoint 5 at 0xffffffffc0205b4e: file kern/sync/deadlock.c, line 667.
+Breakpoint 6 at 0xffffffffc0205776: file kern/sync/deadlock.c, line 617.
+Breakpoint 7 at 0xffffffffc0205382: file kern/sync/deadlock.c, line 496.
+Breakpoint 8 at 0xffffffffc02002f0: file kern/debug/kmonitor.c, line 87.
+[GDB] dl_mutex_lock  pid=2 'ring' wants 'RA': owner pid=0, sem.value=1
+[GDB] acquired       pid=2 owns 'RA' (sem.value=0)
+[GDB] dl_mutex_lock  pid=3 'ring' wants 'RB': owner pid=0, sem.value=1
+[GDB] acquired       pid=3 owns 'RB' (sem.value=0)
+[GDB] dl_mutex_lock  pid=2 'ring' wants 'RB': owner pid=3, sem.value=0
+[GDB] down()         pid=2 state=2 (2=RUNNABLE) blocks on 'RB' owned by pid 3
+[GDB]     wait edge: pid 2 -> lock 'RB' (owner pid 3)
+[GDB] schedule()     pid=2 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] dl_mutex_lock  pid=3 'ring' wants 'RA': owner pid=2, sem.value=0
+[GDB] violation      kind=1 chain_len=2 cycle: 3 -> 2 -> ... circular=1
+[GDB]     wait edge: pid 2 -> lock 'RB' (owner pid 3)
+[GDB]     wait edge: pid 3 -> lock 'RA' (owner pid 2)
+#0  deadlock_handle_violation (r=0xffffffffc02d0690 <last_report>) at kern/sync/deadlock.c:496
+#1  0xffffffffc0205472 in dl_report (r=r@entry=0xffffffffc02d0268 <scratch>) at kern/sync/deadlock.c:523
+#2  0xffffffffc0205850 in dl_mutex_lock (lock=0xffffffffc02d2750 <ring_lock>) at kern/sync/deadlock.c:603
+#3  0xffffffffc0206a4c in ring_thread (arg=<optimized out>) at kern/sync/deadlock_test.c:309
+[GDB] kmonitor() entered by pid=3 'ring'
+sstatus        0x8000000000046000	-9223372036854489088
+#0  kmonitor (tf=tf@entry=0x0) at kern/debug/kmonitor.c:87
+#1  0xffffffffc02053fe in deadlock_handle_violation (r=0xffffffffc02d0690 <last_report>) at kern/sync/deadlock.c:509
+#2  0xffffffffc0205472 in dl_report (r=r@entry=0xffffffffc02d0268 <scratch>) at kern/sync/deadlock.c:523
+#3  0xffffffffc0205850 in dl_mutex_lock (lock=0xffffffffc02d2750 <ring_lock>) at kern/sync/deadlock.c:603
+[Inferior 1 (process 1) killed]

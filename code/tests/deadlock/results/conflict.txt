@@ -1,0 +1,87 @@
+
+OpenSBI v0.4 (Jul  2 2019 11:53:53)
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name          : QEMU Virt Machine
+Platform HART Features : RV64ACDFIMSU
+Platform Max HARTs     : 8
+Current Hart           : 0
+Firmware Base          : 0x80000000
+Firmware Size          : 112 KB
+Runtime SBI Version    : 0.1
+
+PMP0: 0x0000000080000000-0x000000008001ffff (A)
+PMP1: 0x0000000000000000-0xffffffffffffffff (A,R,W,X)
+(THU.CST) os is loading ...
+
+Special kernel symbols:
+  entry  0xc020004a (virtual)
+  etext  0xc020c574 (virtual)
+  edata  0xc02cfcfc (virtual)
+  end    0xc02d6bb0 (virtual)
+Kernel executable memory footprint: 859KB
+DTB Init
+HartID: 0
+DTB Address: 0x82200000
+Physical Memory from DTB:
+  Base: 0x0000000080000000
+  Size: 0x0000000008000000 (128 MB)
+  End:  0x0000000087ffffff
+DTB init completed
+memory management: default_pmm_manager
+physcial memory map:
+  memory: 0x0000000008000000, [0x0000000080000000, 0x0000000087ffffff].
+check_alloc_page() succeeded!
+check_pgdir() succeeded!
+check_boot_pgdir() succeeded!
+use SLOB allocator
+kmalloc_init() succeeded!
+check_vma_struct() succeeded!
+check_vmm() succeeded.
+sched class: RR_scheduler
+++ setup timer interrupts
+[LAB7-B][TEST] start 'conflict'
+[LAB7-B][CRITICAL-CONFLICT] ==================================================
+[LAB7-B][CRITICAL-CONFLICT] type      : CRITICAL-CONFLICT
+[LAB7-B][CRITICAL-CONFLICT] thread    : pid 3 't11_second', call site 0xffffffffc02063ea
+[LAB7-B][CRITICAL-CONFLICT] resource  : #1 'BROKEN-CS' at 0xffffffffc02d2628
+[LAB7-B][CRITICAL-CONFLICT] owner     : pid 2 't11_first', acquired at 0xffffffffc020636a
+[LAB7-B][CRITICAL-CONFLICT] inside    : pid 2 't11_first' (entered at 0xffffffffc020636a, has not left)
+[LAB7-B][CRITICAL-CONFLICT] intruder  : pid 3 't11_second' (entering at 0xffffffffc02063ea)
+[LAB7-B][CRITICAL-CONFLICT] verdict   : mutual exclusion of the section is broken
+[LAB7-B][CRITICAL-CONFLICT] note      : two threads inside one mutually exclusive critical section
+[LAB7-B][CRITICAL-CONFLICT] ==================================================
+[LAB7-B][MONITOR] synchronization error detected, system stopped.
+[LAB7-B][MONITOR] entering kernel monitor (try: help, kerninfo, lockinfo)
+Welcome to the kernel debug monitor!!
+Type 'help' for a list of commands.
+K> helphelp - Display this list of commands.
+kerninfo - Display information about the kernel.
+backtrace - Print backtrace of stack frame.
+lockinfo - Show tracked mutexes, wait edges and the last sync report.
+K> kerninfoSpecial kernel symbols:
+  entry  0xc020004a (virtual)
+  etext  0xc020c574 (virtual)
+  edata  0xc02cfcfc (virtual)
+  end    0xc02d6bb0 (virtual)
+Kernel executable memory footprint: 859KB
+K> lockinfotracked mutexes: 0 registered, 0 blocked waiters, 0 untracked waits
+violations so far: 1, last: CRITICAL-CONFLICT
+[LAB7-B][CRITICAL-CONFLICT] ==================================================
+[LAB7-B][CRITICAL-CONFLICT] type      : CRITICAL-CONFLICT
+[LAB7-B][CRITICAL-CONFLICT] thread    : pid 3 't11_second', call site 0xffffffffc02063ea
+[LAB7-B][CRITICAL-CONFLICT] resource  : #1 'BROKEN-CS' at 0xffffffffc02d2628
+[LAB7-B][CRITICAL-CONFLICT] owner     : pid 2 't11_first', acquired at 0xffffffffc020636a
+[LAB7-B][CRITICAL-CONFLICT] inside    : pid 2 't11_first' (entered at 0xffffffffc020636a, has not left)
+[LAB7-B][CRITICAL-CONFLICT] intruder  : pid 3 't11_second' (entering at 0xffffffffc02063ea)
+[LAB7-B][CRITICAL-CONFLICT] verdict   : mutual exclusion of the section is broken
+[LAB7-B][CRITICAL-CONFLICT] note      : two threads inside one mutually exclusive critical section
+[LAB7-B][CRITICAL-CONFLICT] ==================================================
+K> qemu-system-riscv64: terminating on signal 15 from pid 271317 (timeout)

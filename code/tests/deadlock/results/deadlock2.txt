@@ -1,0 +1,97 @@
+
+OpenSBI v0.4 (Jul  2 2019 11:53:53)
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name          : QEMU Virt Machine
+Platform HART Features : RV64ACDFIMSU
+Platform Max HARTs     : 8
+Current Hart           : 0
+Firmware Base          : 0x80000000
+Firmware Size          : 112 KB
+Runtime SBI Version    : 0.1
+
+PMP0: 0x0000000080000000-0x000000008001ffff (A)
+PMP1: 0x0000000000000000-0xffffffffffffffff (A,R,W,X)
+(THU.CST) os is loading ...
+
+Special kernel symbols:
+  entry  0xc020004a (virtual)
+  etext  0xc020c574 (virtual)
+  edata  0xc02cfcfc (virtual)
+  end    0xc02d6bb0 (virtual)
+Kernel executable memory footprint: 859KB
+DTB Init
+HartID: 0
+DTB Address: 0x82200000
+Physical Memory from DTB:
+  Base: 0x0000000080000000
+  Size: 0x0000000008000000 (128 MB)
+  End:  0x0000000087ffffff
+DTB init completed
+memory management: default_pmm_manager
+physcial memory map:
+  memory: 0x0000000008000000, [0x0000000080000000, 0x0000000087ffffff].
+check_alloc_page() succeeded!
+check_pgdir() succeeded!
+check_boot_pgdir() succeeded!
+use SLOB allocator
+kmalloc_init() succeeded!
+check_vma_struct() succeeded!
+check_vmm() succeeded.
+sched class: RR_scheduler
+++ setup timer interrupts
+[LAB7-B][TEST] start 'deadlock2'
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][DEADLOCK] type      : DEADLOCK
+[LAB7-B][DEADLOCK] thread    : pid 3 'ring', call site 0xffffffffc0206a4c
+[LAB7-B][DEADLOCK] resource  : #1 'RA' at 0xffffffffc02d2750
+[LAB7-B][DEADLOCK] owner     : pid 2 'ring', acquired at 0xffffffffc02069d2
+[LAB7-B][DEADLOCK] wait-for cycle (2 threads):
+[LAB7-B][DEADLOCK]   pid 3 'ring' [runnable] holds #2 'RB' -> waits #1 'RA' (owner pid 2)
+[LAB7-B][DEADLOCK]   pid 2 'ring' [sleeping] holds #1 'RA' -> waits #2 'RB' (owner pid 3)
+[LAB7-B][DEADLOCK] cycle     : 3 -> 2 -> 3
+[LAB7-B][DEADLOCK] conditions: mutual-exclusion=yes hold-and-wait=yes no-preemption=yes circular-wait=yes
+[LAB7-B][DEADLOCK] verdict   : all four necessary conditions hold for single-owner,
+[LAB7-B][DEADLOCK]             non-revocable mutexes -> no thread in the cycle can proceed
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][MONITOR] synchronization error detected, system stopped.
+[LAB7-B][MONITOR] entering kernel monitor (try: help, kerninfo, lockinfo)
+Welcome to the kernel debug monitor!!
+Type 'help' for a list of commands.
+K> helphelp - Display this list of commands.
+kerninfo - Display information about the kernel.
+backtrace - Print backtrace of stack frame.
+lockinfo - Show tracked mutexes, wait edges and the last sync report.
+K> kerninfoSpecial kernel symbols:
+  entry  0xc020004a (virtual)
+  etext  0xc020c574 (virtual)
+  edata  0xc02cfcfc (virtual)
+  end    0xc02d6bb0 (virtual)
+Kernel executable memory footprint: 859KB
+K> lockinfotracked mutexes: 2 registered, 2 blocked waiters, 0 untracked waits
+  #1 'RA' 0xffffffffc02d2750: owner pid 2 'ring'
+  #2 'RB' 0xffffffffc02d2798: owner pid 3 'ring'
+  wait edge: pid 2 -> #2 'RB' (owner pid 3)
+  wait edge: pid 3 -> #1 'RA' (owner pid 2)
+violations so far: 1, last: DEADLOCK
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][DEADLOCK] type      : DEADLOCK
+[LAB7-B][DEADLOCK] thread    : pid 3 'ring', call site 0xffffffffc0206a4c
+[LAB7-B][DEADLOCK] resource  : #1 'RA' at 0xffffffffc02d2750
+[LAB7-B][DEADLOCK] owner     : pid 2 'ring', acquired at 0xffffffffc02069d2
+[LAB7-B][DEADLOCK] wait-for cycle (2 threads):
+[LAB7-B][DEADLOCK]   pid 3 'ring' [runnable] holds #2 'RB' -> waits #1 'RA' (owner pid 2)
+[LAB7-B][DEADLOCK]   pid 2 'ring' [sleeping] holds #1 'RA' -> waits #2 'RB' (owner pid 3)
+[LAB7-B][DEADLOCK] cycle     : 3 -> 2 -> 3
+[LAB7-B][DEADLOCK] conditions: mutual-exclusion=yes hold-and-wait=yes no-preemption=yes circular-wait=yes
+[LAB7-B][DEADLOCK] verdict   : all four necessary conditions hold for single-owner,
+[LAB7-B][DEADLOCK]             non-revocable mutexes -> no thread in the cycle can proceed
+[LAB7-B][DEADLOCK] ==================================================
+K> qemu-system-riscv64: terminating on signal 15 from pid 268854 (timeout)
