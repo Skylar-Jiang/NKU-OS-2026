@@ -32,6 +32,11 @@ int cons_getc(void) {
     local_intr_save(intr_flag);
     {
         c = sbi_console_getchar();
+        /* The legacy SBI call returns -1 when nothing is waiting; this
+         * function promises 0 in that case (readline treats < 0 as EOF). */
+        if (c < 0) {
+            c = 0;
+        }
     }
     local_intr_restore(intr_flag);
     return c;

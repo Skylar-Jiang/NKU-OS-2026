@@ -1,0 +1,308 @@
+
+OpenSBI v0.4 (Jul  2 2019 11:53:53)
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name          : QEMU Virt Machine
+Platform HART Features : RV64ACDFIMSU
+Platform Max HARTs     : 8
+Current Hart           : 0
+Firmware Base          : 0x80000000
+Firmware Size          : 112 KB
+Runtime SBI Version    : 0.1
+
+PMP0: 0x0000000080000000-0x000000008001ffff (A)
+PMP1: 0x0000000000000000-0xffffffffffffffff (A,R,W,X)
+(THU.CST) os is loading ...
+
+Special kernel symbols:
+  entry  0xc020004a (virtual)
+  etext  0xc020c574 (virtual)
+  edata  0xc02cfcfc (virtual)
+  end    0xc02d6bb0 (virtual)
+Kernel executable memory footprint: 859KB
+DTB Init
+HartID: 0
+DTB Address: 0x82200000
+Physical Memory from DTB:
+  Base: 0x0000000080000000
+  Size: 0x0000000008000000 (128 MB)
+  End:  0x0000000087ffffff
+DTB init completed
+memory management: default_pmm_manager
+physcial memory map:
+  memory: 0x0000000008000000, [0x0000000080000000, 0x0000000087ffffff].
+check_alloc_page() succeeded!
+check_pgdir() succeeded!
+check_boot_pgdir() succeeded!
+use SLOB allocator
+kmalloc_init() succeeded!
+check_vma_struct() succeeded!
+check_vmm() succeeded.
+sched class: RR_scheduler
+++ setup timer interrupts
+[LAB7-B][TEST] start 'all'
+[LAB7-B][TEST] T01 resource registration and initial state
+[LAB7-B][ERROR] dl_mutex_init: lock #1 'R1' is already registered
+[LAB7-B][TEST] T01 PASS
+[LAB7-B][TEST] T02 single thread lock/unlock
+[LAB7-B][TEST] T02 PASS
+[LAB7-B][TEST] T03 two threads contend, block and wake up
+[LAB7-B][TEST] T03 PASS
+[LAB7-B][TEST] T04 non-blocking acquire success and failure
+[LAB7-B][TEST] T04 PASS
+[LAB7-B][TEST] T05 counting semaphore producer/consumer is not tracked
+[LAB7-B][TEST] T05 PASS
+[LAB7-B][TEST] T06 long wait chain without a cycle
+[LAB7-B][TEST] T06 PASS
+[LAB7-B][TEST] T07 two-thread circular wait
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][DEADLOCK] type      : DEADLOCK
+[LAB7-B][DEADLOCK] thread    : pid 12 'ring', call site 0xffffffffc0206a4c
+[LAB7-B][DEADLOCK] resource  : #7 'RA' at 0xffffffffc02d2750
+[LAB7-B][DEADLOCK] owner     : pid 11 'ring', acquired at 0xffffffffc02069d2
+[LAB7-B][DEADLOCK] wait-for cycle (2 threads):
+[LAB7-B][DEADLOCK]   pid 12 'ring' [runnable] holds #8 'RB' -> waits #7 'RA' (owner pid 11)
+[LAB7-B][DEADLOCK]   pid 11 'ring' [sleeping] holds #7 'RA' -> waits #8 'RB' (owner pid 12)
+[LAB7-B][DEADLOCK] cycle     : 12 -> 11 -> 12
+[LAB7-B][DEADLOCK] conditions: mutual-exclusion=yes hold-and-wait=yes no-preemption=yes circular-wait=yes
+[LAB7-B][DEADLOCK] verdict   : all four necessary conditions hold for single-owner,
+[LAB7-B][DEADLOCK]             non-revocable mutexes -> no thread in the cycle can proceed
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][TEST] T07 PASS
+[LAB7-B][TEST] T08 three-thread circular wait
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][DEADLOCK] type      : DEADLOCK
+[LAB7-B][DEADLOCK] thread    : pid 15 'ring', call site 0xffffffffc0206a4c
+[LAB7-B][DEADLOCK] resource  : #9 'RA' at 0xffffffffc02d2750
+[LAB7-B][DEADLOCK] owner     : pid 13 'ring', acquired at 0xffffffffc02069d2
+[LAB7-B][DEADLOCK] wait-for cycle (3 threads):
+[LAB7-B][DEADLOCK]   pid 15 'ring' [runnable] holds #11 'RC' -> waits #9 'RA' (owner pid 13)
+[LAB7-B][DEADLOCK]   pid 13 'ring' [sleeping] holds #9 'RA' -> waits #10 'RB' (owner pid 14)
+[LAB7-B][DEADLOCK]   pid 14 'ring' [sleeping] holds #10 'RB' -> waits #11 'RC' (owner pid 15)
+[LAB7-B][DEADLOCK] cycle     : 15 -> 13 -> 14 -> 15
+[LAB7-B][DEADLOCK] conditions: mutual-exclusion=yes hold-and-wait=yes no-preemption=yes circular-wait=yes
+[LAB7-B][DEADLOCK] verdict   : all four necessary conditions hold for single-owner,
+[LAB7-B][DEADLOCK]             non-revocable mutexes -> no thread in the cycle can proceed
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][TEST] T08 PASS
+[LAB7-B][TEST] T09 thread re-locks its own non-recursive mutex
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][DEADLOCK] type      : SELF-DEADLOCK
+[LAB7-B][DEADLOCK] thread    : pid 1 'init', call site 0xffffffffc0208352
+[LAB7-B][DEADLOCK] resource  : #1 'R1' at 0xffffffffc02d2a50
+[LAB7-B][DEADLOCK] owner     : pid 1 'init', acquired at 0xffffffffc0208334
+[LAB7-B][DEADLOCK] cycle     : 1 -> 1 (thread waits for a mutex it already holds)
+[LAB7-B][DEADLOCK] note      : non-recursive mutex locked again by its owner; blocking would never end
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][TEST] T09 PASS
+[LAB7-B][TEST] T10 same thread re-enters a non-reentrant critical section
+[LAB7-B][REENTRY] ==================================================
+[LAB7-B][REENTRY] type      : REENTRY
+[LAB7-B][REENTRY] thread    : pid 1 'init', call site 0xffffffffc02084be
+[LAB7-B][REENTRY] resource  : #12 'CS1' at 0xffffffffc02d26b8
+[LAB7-B][REENTRY] owner     : pid 1 'init', acquired at 0xffffffffc020849a
+[LAB7-B][REENTRY] re-entry  : pid 1 'init' is already inside (entered at 0xffffffffc020849a)
+[LAB7-B][REENTRY]             and enters the same section again at 0xffffffffc02084be
+[LAB7-B][REENTRY] note      : thread entered a non-reentrant critical section it is already inside
+[LAB7-B][REENTRY] ==================================================
+[LAB7-B][TEST] T10 PASS
+[LAB7-B][TEST] T11 two threads inside one critical section
+[LAB7-B][CRITICAL-CONFLICT] ==================================================
+[LAB7-B][CRITICAL-CONFLICT] type      : CRITICAL-CONFLICT
+[LAB7-B][CRITICAL-CONFLICT] thread    : pid 17 't11_second', call site 0xffffffffc02063ea
+[LAB7-B][CRITICAL-CONFLICT] resource  : #13 'BROKEN-CS' at 0xffffffffc02d2628
+[LAB7-B][CRITICAL-CONFLICT] owner     : pid 16 't11_first', acquired at 0xffffffffc020636a
+[LAB7-B][CRITICAL-CONFLICT] inside    : pid 16 't11_first' (entered at 0xffffffffc020636a, has not left)
+[LAB7-B][CRITICAL-CONFLICT] intruder  : pid 17 't11_second' (entering at 0xffffffffc02063ea)
+[LAB7-B][CRITICAL-CONFLICT] verdict   : mutual exclusion of the section is broken
+[LAB7-B][CRITICAL-CONFLICT] note      : two threads inside one mutually exclusive critical section
+[LAB7-B][CRITICAL-CONFLICT] ==================================================
+[LAB7-B][TEST] T11 PASS
+[LAB7-B][TEST] T11b lock contention in front of a section is not a conflict
+[LAB7-B][TEST] T11b PASS
+[LAB7-B][TEST] T12 different critical sections nest legally
+[LAB7-B][TEST] T12 PASS
+[LAB7-B][TEST] T13 illegal unlock and illegal exit
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] type      : BAD-UNLOCK
+[LAB7-B][ERROR] thread    : pid 1 'init', call site 0xffffffffc0208cc8
+[LAB7-B][ERROR] resource  : #1 'R1' at 0xffffffffc02d2a50
+[LAB7-B][ERROR] owner     : none
+[LAB7-B][ERROR] note      : unlock of a mutex that is not held (double unlock)
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] type      : BAD-EXIT
+[LAB7-B][ERROR] thread    : pid 1 'init', call site 0xffffffffc0208dac
+[LAB7-B][ERROR] resource  : #12 'CS1' at 0xffffffffc02d26b8
+[LAB7-B][ERROR] owner     : none
+[LAB7-B][ERROR] note      : exit of a critical section nobody is inside
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] type      : BAD-UNLOCK
+[LAB7-B][ERROR] thread    : pid 1 'init', call site 0xffffffffc0208e82
+[LAB7-B][ERROR] resource  : #1 'R1' at 0xffffffffc02d2a50
+[LAB7-B][ERROR] owner     : pid 21 't13_owner', acquired at 0xffffffffc0206450
+[LAB7-B][ERROR] note      : unlock by a thread that does not own the mutex
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] type      : BAD-EXIT
+[LAB7-B][ERROR] thread    : pid 1 'init', call site 0xffffffffc0208f10
+[LAB7-B][ERROR] resource  : #12 'CS1' at 0xffffffffc02d26b8
+[LAB7-B][ERROR] owner     : pid 21 't13_owner', acquired at 0xffffffffc020645c
+[LAB7-B][ERROR] note      : exit by a thread that is not inside the critical section
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][TEST] T13 PASS
+[LAB7-B][TEST] T14 destroy, address reuse and state cleanup
+[LAB7-B][ERROR] dl_mutex_destroy: lock #17 'TMP' is still in use
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] type      : INVALID-LOCK
+[LAB7-B][ERROR] thread    : pid 1 'init', call site 0xffffffffc0209176
+[LAB7-B][ERROR] resource  : #0 '(not registered)' at 0xffffffffc04dae28
+[LAB7-B][ERROR] owner     : none
+[LAB7-B][ERROR] note      : dl_mutex_lock on a lock that is not initialised or was destroyed
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][TEST] T14 PASS
+[LAB7-B][TEST] T15 multi-round normal synchronization (5 threads x 12 rounds)
+[LAB7-B][TEST] T15 PASS
+[LAB7-B][TEST] T17 capacity limits and invalid parameters
+[LAB7-B][ERROR] dl_mutex_init: NULL lock
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] type      : INVALID-LOCK
+[LAB7-B][ERROR] thread    : pid 1 'init', call site 0xffffffffc0206b84
+[LAB7-B][ERROR] resource  : #0 '(guard not initialised)' at 0xffffffffc04daca8
+[LAB7-B][ERROR] owner     : none
+[LAB7-B][ERROR] note      : enter of an uninitialised critical section
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] type      : INVALID-LOCK
+[LAB7-B][ERROR] thread    : pid 1 'init', call site 0xffffffffc0206bf2
+[LAB7-B][ERROR] resource  : #0 '(not registered)' at 0xffffffffc02d1308
+[LAB7-B][ERROR] owner     : none
+[LAB7-B][ERROR] note      : dl_mutex_unlock on a lock that is not initialised or was destroyed
+[LAB7-B][ERROR] ==================================================
+[LAB7-B][ERROR] dl_mutex_init: registry full (64 locks), 'MANY' not tracked
+[LAB7-B][ERROR] dl_mutex_init: registry full (64 locks), 'MANY' not tracked
+[LAB7-B][ERROR] dl_mutex_init: registry full (64 locks), 'MANY' not tracked
+[LAB7-B][WARN] wait table full, wait of pid 91 on #83 is not tracked
+[LAB7-B][TEST] T17 PASS
+[LAB7-B][TEST] summary: 257 checks, 0 failures
+[LAB7-B][TEST] ALL PASS
+kernel_execve: pid = 92, name = "exit".
+I am the parent. Forking the child...
+I am parent, fork a child pid 98
+I am the parent, waiting now..
+I am No.0 philosopher_sema
+Iter 1, No.0 philosopher_sema is thinking
+I am No.1 philosopher_sema
+Iter 1, No.1 philosopher_sema is thinking
+I am No.2 philosopher_sema
+Iter 1, No.2 philosopher_sema is thinking
+I am No.3 philosopher_sema
+Iter 1, No.3 philosopher_sema is thinking
+I am No.4 philosopher_sema
+Iter 1, No.4 philosopher_sema is thinking
+I am the child.
+waitpid 98 ok.
+exit pass.
+Iter 1, No.0 philosopher_sema is eating
+Iter 1, No.2 philosopher_sema is eating
+Iter 2, No.0 philosopher_sema is thinking
+Iter 2, No.2 philosopher_sema is thinking
+Iter 1, No.4 philosopher_sema is eating
+Iter 1, No.1 philosopher_sema is eating
+Iter 2, No.4 philosopher_sema is thinking
+Iter 2, No.1 philosopher_sema is thinking
+Iter 1, No.3 philosopher_sema is eating
+Iter 2, No.0 philosopher_sema is eating
+Iter 2, No.3 philosopher_sema is thinking
+Iter 3, No.0 philosopher_sema is thinking
+Iter 2, No.2 philosopher_sema is eating
+Iter 2, No.4 philosopher_sema is eating
+Iter 3, No.2 philosopher_sema is thinking
+Iter 3, No.4 philosopher_sema is thinking
+Iter 2, No.1 philosopher_sema is eating
+Iter 2, No.3 philosopher_sema is eating
+Iter 3, No.1 philosopher_sema is thinking
+Iter 3, No.3 philosopher_sema is thinking
+Iter 3, No.0 philosopher_sema is eating
+Iter 3, No.2 philosopher_sema is eating
+Iter 4, No.0 philosopher_sema is thinking
+Iter 4, No.2 philosopher_sema is thinking
+Iter 3, No.4 philosopher_sema is eating
+Iter 3, No.1 philosopher_sema is eating
+Iter 4, No.4 philosopher_sema is thinking
+Iter 4, No.1 philosopher_sema is thinking
+Iter 3, No.3 philosopher_sema is eating
+Iter 4, No.0 philosopher_sema is eating
+Iter 4, No.3 philosopher_sema is thinking
+No.0 philosopher_sema quit
+Iter 4, No.2 philosopher_sema is eating
+Iter 4, No.4 philosopher_sema is eating
+No.2 philosopher_sema quit
+No.4 philosopher_sema quit
+Iter 4, No.1 philosopher_sema is eating
+Iter 4, No.3 philosopher_sema is eating
+No.1 philosopher_sema quit
+No.3 philosopher_sema quit
+I am No.0 philosopher_condvar
+Iter 1, No.0 philosopher_condvar is thinking
+I am No.1 philosopher_condvar
+Iter 1, No.1 philosopher_condvar is thinking
+I am No.2 philosopher_condvar
+Iter 1, No.2 philosopher_condvar is thinking
+I am No.3 philosopher_condvar
+Iter 1, No.3 philosopher_condvar is thinking
+I am No.4 philosopher_condvar
+Iter 1, No.4 philosopher_condvar is thinking
+Iter 1, No.0 philosopher_condvar is eating
+Iter 1, No.2 philosopher_condvar is eating
+Iter 2, No.0 philosopher_condvar is thinking
+Iter 2, No.2 philosopher_condvar is thinking
+Iter 1, No.4 philosopher_condvar is eating
+Iter 1, No.1 philosopher_condvar is eating
+Iter 2, No.4 philosopher_condvar is thinking
+Iter 2, No.1 philosopher_condvar is thinking
+Iter 1, No.3 philosopher_condvar is eating
+Iter 2, No.0 philosopher_condvar is eating
+Iter 2, No.3 philosopher_condvar is thinking
+Iter 3, No.0 philosopher_condvar is thinking
+Iter 2, No.2 philosopher_condvar is eating
+Iter 2, No.4 philosopher_condvar is eating
+Iter 3, No.2 philosopher_condvar is thinking
+Iter 3, No.4 philosopher_condvar is thinking
+Iter 2, No.1 philosopher_condvar is eating
+Iter 2, No.3 philosopher_condvar is eating
+Iter 3, No.1 philosopher_condvar is thinking
+Iter 3, No.3 philosopher_condvar is thinking
+Iter 3, No.0 philosopher_condvar is eating
+Iter 3, No.2 philosopher_condvar is eating
+Iter 4, No.0 philosopher_condvar is thinking
+Iter 4, No.2 philosopher_condvar is thinking
+Iter 3, No.4 philosopher_condvar is eating
+Iter 3, No.1 philosopher_condvar is eating
+Iter 4, No.4 philosopher_condvar is thinking
+Iter 4, No.1 philosopher_condvar is thinking
+Iter 3, No.3 philosopher_condvar is eating
+Iter 4, No.0 philosopher_condvar is eating
+Iter 4, No.3 philosopher_condvar is thinking
+No.0 philosopher_condvar quit
+Iter 4, No.2 philosopher_condvar is eating
+Iter 4, No.4 philosopher_condvar is eating
+No.2 philosopher_condvar quit
+No.4 philosopher_condvar quit
+Iter 4, No.1 philosopher_condvar is eating
+Iter 4, No.3 philosopher_condvar is eating
+No.1 philosopher_condvar quit
+No.3 philosopher_condvar quit
+all user-mode processes have quit.
+init check memory pass.
+kernel panic at kern/process/proc.c:737:
+    initproc exit.
+

@@ -1,0 +1,8 @@
+PASS suite T01-T17
+PASS deadlock2
+PASS deadlock3
+PASS selflock
+PASS reentry
+PASS conflict
+PASS badunlock
+result: ALL PASS

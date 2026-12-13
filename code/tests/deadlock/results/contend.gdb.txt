@@ -1,0 +1,55 @@
+0x0000000000001000 in ?? ()
+Breakpoint 1 at 0xffffffffc0205590: file kern/sync/sync.h, line 12.
+Breakpoint 2 at 0xffffffffc0205798: file kern/sync/deadlock.c, line 577.
+Breakpoint 3 at 0xffffffffc020a270: file kern/sync/sem.c, line 63.
+Breakpoint 4 at 0xffffffffc020bc30: file kern/sync/sync.h, line 12.
+Breakpoint 5 at 0xffffffffc0205b4e: file kern/sync/deadlock.c, line 667.
+Breakpoint 6 at 0xffffffffc0205776: file kern/sync/deadlock.c, line 617.
+Breakpoint 7 at 0xffffffffc0205382: file kern/sync/deadlock.c, line 496.
+Breakpoint 8 at 0xffffffffc02002f0: file kern/debug/kmonitor.c, line 87.
+[GDB] dl_mutex_lock  pid=2 't03_a' wants 'R1': owner pid=0, sem.value=1
+[GDB] acquired       pid=2 owns 'R1' (sem.value=0)
+[GDB] dl_mutex_lock  pid=3 't03_b' wants 'R1': owner pid=2, sem.value=0
+[GDB] down()         pid=3 state=2 (2=RUNNABLE) blocks on 'R1' owned by pid 2
+[GDB]     wait edge: pid 3 -> lock 'R1' (owner pid 2)
+[GDB] schedule()     pid=3 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] hand-over      pid=2 releases 'R1' to first waiter pid 3 (state=1)
+[GDB] woken up       pid=3 state=2 returns from down() on 'R1' (owner pid 3)
+[GDB] dl_mutex_lock  pid=2 't03_a' wants 'R1': owner pid=3, sem.value=0
+[GDB] down()         pid=2 state=2 (2=RUNNABLE) blocks on 'R1' owned by pid 3
+[GDB]     wait edge: pid 2 -> lock 'R1' (owner pid 3)
+[GDB] schedule()     pid=2 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] hand-over      pid=3 releases 'R1' to first waiter pid 2 (state=1)
+[GDB] woken up       pid=2 state=2 returns from down() on 'R1' (owner pid 2)
+[GDB] dl_mutex_lock  pid=3 't03_b' wants 'R1': owner pid=2, sem.value=0
+[GDB] down()         pid=3 state=2 (2=RUNNABLE) blocks on 'R1' owned by pid 2
+[GDB]     wait edge: pid 3 -> lock 'R1' (owner pid 2)
+[GDB] schedule()     pid=3 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] hand-over      pid=2 releases 'R1' to first waiter pid 3 (state=1)
+[GDB] woken up       pid=3 state=2 returns from down() on 'R1' (owner pid 3)
+[GDB] dl_mutex_lock  pid=2 't03_a' wants 'R1': owner pid=3, sem.value=0
+[GDB] down()         pid=2 state=2 (2=RUNNABLE) blocks on 'R1' owned by pid 3
+[GDB]     wait edge: pid 2 -> lock 'R1' (owner pid 3)
+[GDB] schedule()     pid=2 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] hand-over      pid=3 releases 'R1' to first waiter pid 2 (state=1)
+[GDB] woken up       pid=2 state=2 returns from down() on 'R1' (owner pid 2)
+[GDB] dl_mutex_lock  pid=3 't03_b' wants 'R1': owner pid=2, sem.value=0
+[GDB] down()         pid=3 state=2 (2=RUNNABLE) blocks on 'R1' owned by pid 2
+[GDB]     wait edge: pid 3 -> lock 'R1' (owner pid 2)
+[GDB] schedule()     pid=3 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] hand-over      pid=2 releases 'R1' to first waiter pid 3 (state=1)
+[GDB] woken up       pid=3 state=2 returns from down() on 'R1' (owner pid 3)
+[GDB] dl_mutex_lock  pid=2 't03_a' wants 'R1': owner pid=3, sem.value=0
+[GDB] down()         pid=2 state=2 (2=RUNNABLE) blocks on 'R1' owned by pid 3
+[GDB]     wait edge: pid 2 -> lock 'R1' (owner pid 3)
+[GDB] schedule()     pid=2 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] hand-over      pid=3 releases 'R1' to first waiter pid 2 (state=1)
+[GDB] woken up       pid=2 state=2 returns from down() on 'R1' (owner pid 2)
+[GDB] dl_mutex_lock  pid=3 't03_b' wants 'R1': owner pid=2, sem.value=0
+[GDB] down()         pid=3 state=2 (2=RUNNABLE) blocks on 'R1' owned by pid 2
+[GDB]     wait edge: pid 3 -> lock 'R1' (owner pid 2)
+[GDB] schedule()     pid=3 state=1 (1=SLEEPING) wait_state=0x100
+[GDB] hand-over      pid=2 releases 'R1' to first waiter pid 3 (state=1)
+[GDB] woken up       pid=3 state=2 returns from down() on 'R1' (owner pid 3)
+/tmp/lab7-deadlock.dE5ZyF/observe.gdb:91: Error in sourced command file:
+Remote connection closed

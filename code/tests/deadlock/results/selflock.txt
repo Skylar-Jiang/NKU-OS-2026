@@ -1,0 +1,84 @@
+
+OpenSBI v0.4 (Jul  2 2019 11:53:53)
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name          : QEMU Virt Machine
+Platform HART Features : RV64ACDFIMSU
+Platform Max HARTs     : 8
+Current Hart           : 0
+Firmware Base          : 0x80000000
+Firmware Size          : 112 KB
+Runtime SBI Version    : 0.1
+
+PMP0: 0x0000000080000000-0x000000008001ffff (A)
+PMP1: 0x0000000000000000-0xffffffffffffffff (A,R,W,X)
+(THU.CST) os is loading ...
+
+Special kernel symbols:
+  entry  0xc020004a (virtual)
+  etext  0xc020c574 (virtual)
+  edata  0xc02cfcfc (virtual)
+  end    0xc02d6bb0 (virtual)
+Kernel executable memory footprint: 859KB
+DTB Init
+HartID: 0
+DTB Address: 0x82200000
+Physical Memory from DTB:
+  Base: 0x0000000080000000
+  Size: 0x0000000008000000 (128 MB)
+  End:  0x0000000087ffffff
+DTB init completed
+memory management: default_pmm_manager
+physcial memory map:
+  memory: 0x0000000008000000, [0x0000000080000000, 0x0000000087ffffff].
+check_alloc_page() succeeded!
+check_pgdir() succeeded!
+check_boot_pgdir() succeeded!
+use SLOB allocator
+kmalloc_init() succeeded!
+check_vma_struct() succeeded!
+check_vmm() succeeded.
+sched class: RR_scheduler
+++ setup timer interrupts
+[LAB7-B][TEST] start 'selflock'
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][DEADLOCK] type      : SELF-DEADLOCK
+[LAB7-B][DEADLOCK] thread    : pid 1 'init', call site 0xffffffffc0209f48
+[LAB7-B][DEADLOCK] resource  : #1 'R1' at 0xffffffffc02d2a50
+[LAB7-B][DEADLOCK] owner     : pid 1 'init', acquired at 0xffffffffc0209f3c
+[LAB7-B][DEADLOCK] cycle     : 1 -> 1 (thread waits for a mutex it already holds)
+[LAB7-B][DEADLOCK] note      : non-recursive mutex locked again by its owner; blocking would never end
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][MONITOR] synchronization error detected, system stopped.
+[LAB7-B][MONITOR] entering kernel monitor (try: help, kerninfo, lockinfo)
+Welcome to the kernel debug monitor!!
+Type 'help' for a list of commands.
+K> helphelp - Display this list of commands.
+kerninfo - Display information about the kernel.
+backtrace - Print backtrace of stack frame.
+lockinfo - Show tracked mutexes, wait edges and the last sync report.
+K> kerninfoSpecial kernel symbols:
+  entry  0xc020004a (virtual)
+  etext  0xc020c574 (virtual)
+  edata  0xc02cfcfc (virtual)
+  end    0xc02d6bb0 (virtual)
+Kernel executable memory footprint: 859KB
+K> lockinfotracked mutexes: 1 registered, 0 blocked waiters, 0 untracked waits
+  #1 'R1' 0xffffffffc02d2a50: owner pid 1 'init'
+violations so far: 1, last: SELF-DEADLOCK
+[LAB7-B][DEADLOCK] ==================================================
+[LAB7-B][DEADLOCK] type      : SELF-DEADLOCK
+[LAB7-B][DEADLOCK] thread    : pid 1 'init', call site 0xffffffffc0209f48
+[LAB7-B][DEADLOCK] resource  : #1 'R1' at 0xffffffffc02d2a50
+[LAB7-B][DEADLOCK] owner     : pid 1 'init', acquired at 0xffffffffc0209f3c
+[LAB7-B][DEADLOCK] cycle     : 1 -> 1 (thread waits for a mutex it already holds)
+[LAB7-B][DEADLOCK] note      : non-recursive mutex locked again by its owner; blocking would never end
+[LAB7-B][DEADLOCK] ==================================================
+K> qemu-system-riscv64: terminating on signal 15 from pid 270088 (timeout)
